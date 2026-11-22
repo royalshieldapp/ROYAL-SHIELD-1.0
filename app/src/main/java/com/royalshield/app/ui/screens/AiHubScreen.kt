@@ -29,6 +29,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -542,15 +544,16 @@ fun AiHubScreen(
                         }
                     },
                     confirmButton = {
-                        Button(
+                        RoyalGoldButton(
+                            text = "VIEW PLANS",
                             onClick = {
                                 showUpgradeDialog = false
                                 onNavigateToPremium()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-                        ) {
-                            Text("VIEW PLANS", color = Color.Black)
-                        }
+                            modifier = Modifier.width(150.dp),
+                            height = 44.dp,
+                            style = RoyalGoldButtonStyle.PILL
+                        )
                     },
                     dismissButton = {
                         TextButton(onClick = { showUpgradeDialog = false }) {
@@ -944,12 +947,13 @@ private fun AnalysisResultDialog(
             }
         },
         confirmButton = {
-            Button(
+            RoyalGoldButton(
+                text = "ACKNOWLEDGE",
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-            ) {
-                Text("ACKNOWLEDGE", color = Color.Black)
-            }
+                modifier = Modifier.width(160.dp),
+                height = 44.dp,
+                style = RoyalGoldButtonStyle.PILL
+            )
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {

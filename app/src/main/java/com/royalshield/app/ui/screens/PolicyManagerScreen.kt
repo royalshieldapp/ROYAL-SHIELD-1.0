@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.ui.theme.SafeGreen
 import java.util.UUID
@@ -225,7 +227,8 @@ fun PolicyManagerScreen(onBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                Button(
+                RoyalGoldButton(
+                    text = "Create",
                     onClick = {
                         if (policyName.isNotBlank()) {
                             val newPolicy = SecurityPolicy(
@@ -242,10 +245,11 @@ fun PolicyManagerScreen(onBack: () -> Unit) {
                             policyName = ""
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-                ) {
-                    Text("Create", color = Color.Black, fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.width(130.dp),
+                    height = 44.dp,
+                    enabled = policyName.isNotBlank(),
+                    style = RoyalGoldButtonStyle.PILL
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) {

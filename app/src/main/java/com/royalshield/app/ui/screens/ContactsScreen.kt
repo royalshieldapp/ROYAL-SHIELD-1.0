@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.royalshield.app.R
 import com.royalshield.app.managers.PreferencesManager
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 
 // Type alias for cleaner code
@@ -340,7 +342,8 @@ fun ContactsScreen(
                 }
             },
             confirmButton = {
-                Button(
+                RoyalGoldButton(
+                    text = "Add",
                     onClick = {
                         if (name.isNotBlank() && phone.isNotBlank()) {
                             val newContact = EmergencyContact(
@@ -353,11 +356,11 @@ fun ContactsScreen(
                             showAddDialog = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = RoyalGold),
-                    enabled = name.isNotBlank() && phone.isNotBlank()
-                ) {
-                    Text("Add", color = Color.Black, fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.width(120.dp),
+                    height = 44.dp,
+                    enabled = name.isNotBlank() && phone.isNotBlank(),
+                    style = RoyalGoldButtonStyle.PILL
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showAddDialog = false }) {
@@ -432,7 +435,8 @@ fun ContactsScreen(
                 )
             },
             confirmButton = {
-                Button(
+                RoyalGoldButton(
+                    text = "Email Support",
                     onClick = {
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "message/rfc822"
@@ -446,10 +450,10 @@ fun ContactsScreen(
                         }
                         showReportDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-                ) {
-                    Text("Email Support", color = Color.Black, fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.width(160.dp),
+                    height = 44.dp,
+                    style = RoyalGoldButtonStyle.PILL
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showReportDialog = false }) {

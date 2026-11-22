@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.royalshield.app.R
 import com.royalshield.app.managers.BillingManager
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.ui.viewmodels.FileScanViewModel
 import com.royalshield.app.ui.viewmodels.ScanState
@@ -56,6 +58,10 @@ fun FileScanScreen(
     }
 
     // If threat detected, display full screen visual threat alert matching design
+    if (scanState is ScanState.ThreatDetected) {
+        ThreatDetectedView((scanState as ScanState.ThreatDetected).message) { viewModel.reset() }
+        return
+    }
     if (scanState is ScanState.Result && (scanState as ScanState.Result).isThreat) {
         ThreatDetectedView((scanState as ScanState.Result).message) { viewModel.reset() }
         return
@@ -120,23 +126,27 @@ fun FileScanScreen(
                                 contentDescription = null,
                                 modifier = Modifier.size(120.dp)
                             )
-                            Button(onClick = {
-                                if (!hasPremium) {
-                                    showUpgradeDialog = true
-                                } else {
-                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
-                                            pickFileLauncher.launch("*/*")
-                                        } else {
-                                            permissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
-                                        }
+                            RoyalGoldButton(
+                                text = "Select File to Scan",
+                                onClick = {
+                                    if (!hasPremium) {
+                                        showUpgradeDialog = true
                                     } else {
-                                        pickFileLauncher.launch("*/*")
+                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+                                                pickFileLauncher.launch("*/*")
+                                            } else {
+                                                permissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+                                            }
+                                        } else {
+                                            pickFileLauncher.launch("*/*")
+                                        }
                                     }
-                                }
-                            }) {
-                                Text("Select File to Scan")
-                            }
+                                },
+                                modifier = Modifier.fillMaxWidth(0.85f),
+                                height = 54.dp,
+                                style = RoyalGoldButtonStyle.PILL
+                            )
                         }
                         is ScanState.Scanning -> {
                             com.royalshield.app.ui.components.CyberLoadingIndicator(
@@ -144,11 +154,28 @@ fun FileScanScreen(
                                 size = 160.dp
                             )
                         }
-                        is ScanState.Result -> {
+                        is ScanState.ThreatDetected -> {
+                            ThreatDetectedView(state.message) { viewModel.reset() }
+                        }
+                        is ScanState.Clean -> {
                             CleanFileView(state.message) { viewModel.reset() }
                         }
+                        is ScanState.NotFound -> {
+                            NotFoundFileView(state.message) { viewModel.reset() }
+                        }
+                        is ScanState.Unavailable -> {
+                            UnavailableFileView(state.title, state.message) { viewModel.reset() }
+                        }
+                        is ScanState.Result -> {
+                            if (state.isThreat) {
+                                ThreatDetectedView(state.message) { viewModel.reset() }
+                            } else {
+                                CleanFileView(state.message) { viewModel.reset() }
+                            }
+                        }
                         is ScanState.Error -> {
-                            Text(state.error, color = Color.Red)
+                            Text(state.error, color = Color.Red, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Spacer(modifier = Modifier.height(12.dp))
                             Button(onClick = { viewModel.reset() }) { Text("Try Again") }
                         }
                     }
@@ -164,15 +191,16 @@ fun FileScanScreen(
             title = { Text("PREMIUM REQUIRED", color = RoyalGold, fontWeight = FontWeight.Bold) },
             text = { Text("Deep File Scanning requires a Starter plan or higher.", color = Color.White) },
             confirmButton = {
-                Button(
+                RoyalGoldButton(
+                    text = "UPGRADE NOW",
                     onClick = {
                         showUpgradeDialog = false
                         onNavigateToPremium()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-                ) {
-                    Text("UPGRADE NOW", color = Color.Black)
-                }
+                    modifier = Modifier.width(160.dp),
+                    height = 46.dp,
+                    style = RoyalGoldButtonStyle.PILL
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showUpgradeDialog = false }) {
@@ -219,16 +247,13 @@ fun ThreatDetectedView(message: String, onReset: () -> Unit) {
                     )
                 }
             }
-            Button(
+            RoyalGoldButton(
+                text = "DISMISS & SCAN AGAIN",
                 onClick = onReset,
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalGold),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth(0.8f)
-                    .height(50.dp)
-            ) {
-                Text("DISMISS & SCAN AGAIN", color = Color.Black, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            }
+                modifier = Modifier.fillMaxWidth(0.8f),
+                height = 50.dp,
+                style = RoyalGoldButtonStyle.PILL
+            )
         }
     }
 }
@@ -241,8 +266,87 @@ fun CleanFileView(message: String, onReset: () -> Unit) {
         Spacer(modifier = Modifier.height(8.dp))
         Text(message, color = Color.Gray, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onReset) {
-            Text("Scan Another")
-        }
+        RoyalGoldButton(
+            text = "Scan Another",
+            onClick = onReset,
+            modifier = Modifier.fillMaxWidth(0.8f),
+            height = 50.dp,
+            style = RoyalGoldButtonStyle.PILL
+        )
+    }
+}
+
+@Composable
+fun NotFoundFileView(message: String, onReset: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(horizontal = 24.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Shield,
+            contentDescription = null,
+            tint = Color(0xFF00E5FF),
+            modifier = Modifier.size(100.dp)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            "HASH NOT IN DATABASE",
+            color = Color(0xFF00E5FF),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            message,
+            color = Color.LightGray,
+            fontSize = 13.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        RoyalGoldButton(
+            text = "Scan Another File",
+            onClick = onReset,
+            modifier = Modifier.fillMaxWidth(0.8f),
+            height = 50.dp,
+            style = RoyalGoldButtonStyle.PILL
+        )
+    }
+}
+
+@Composable
+fun UnavailableFileView(title: String, message: String, onReset: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(horizontal = 24.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Shield,
+            contentDescription = null,
+            tint = Color(0xFFFF9800),
+            modifier = Modifier.size(100.dp)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            title,
+            color = Color(0xFFFF9800),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            message,
+            color = Color.LightGray,
+            fontSize = 13.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        RoyalGoldButton(
+            text = "Dismiss",
+            onClick = onReset,
+            modifier = Modifier.fillMaxWidth(0.8f),
+            height = 50.dp,
+            style = RoyalGoldButtonStyle.PILL
+        )
     }
 }

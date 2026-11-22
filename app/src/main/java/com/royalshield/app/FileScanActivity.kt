@@ -97,27 +97,24 @@ class FileScanActivity : ComponentActivity() {
                 modifier = Modifier.size(120.dp)
             )
 
-            Button(
+            com.royalshield.app.ui.components.RoyalGoldButton(
+                text = if (scanning) "Scanning..." else "Select File to Scan",
                 onClick = {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                         val permission = Manifest.permission.READ_EXTERNAL_STORAGE
                         if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
                             requestPermissions(arrayOf(permission), 1001)
-                            return@Button
+                            return@RoyalGoldButton
                         }
                     }
                     pickFileLauncher.launch("*/*")
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = com.royalshield.app.ui.theme.RoyalGold),
+                modifier = Modifier.fillMaxWidth(0.85f),
+                height = 54.dp,
                 enabled = !scanning,
-                modifier = Modifier.fillMaxWidth(0.7f).height(50.dp)
-            ) {
-                Text(
-                    text = if (scanning) "Scanning..." else "Select File to Scan",
-                    color = androidx.compose.ui.graphics.Color.Black,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                )
-            }
+                isLoading = scanning,
+                style = com.royalshield.app.ui.components.RoyalGoldButtonStyle.PILL
+            )
 
             if (scanning) {
                 CircularProgressIndicator(color = com.royalshield.app.ui.theme.RoyalGold)

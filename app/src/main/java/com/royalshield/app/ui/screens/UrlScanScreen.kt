@@ -16,6 +16,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.royalshield.app.VirusTotalRepository
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.ui.theme.SafeGreen
 import kotlinx.coroutines.launch
@@ -84,7 +86,9 @@ fun UrlScanScreen(onBackPressed: () -> Unit) {
             )
             
             // Scan Button
-            Button(
+            RoyalGoldButton(
+                text = if (isScanning) "Scanning with VirusTotal..." else "Scan URL",
+                icon = if (!isScanning) Icons.Default.Search else null,
                 onClick = {
                     if (urlInput.isNotBlank()) {
                         isScanning = true
@@ -142,27 +146,12 @@ fun UrlScanScreen(onBackPressed: () -> Unit) {
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalGold),
-                enabled = urlInput.isNotBlank() && !isScanning
-            ) {
-                if (isScanning) {
-                    CircularProgressIndicator(
-                        color = Color.Black,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Scanning with VirusTotal...", color = Color.Black, fontWeight = FontWeight.Bold)
-                } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = null)
-                        Text("Scan URL", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+                modifier = Modifier.fillMaxWidth(),
+                height = 56.dp,
+                enabled = urlInput.isNotBlank() && !isScanning,
+                isLoading = isScanning,
+                style = RoyalGoldButtonStyle.PILL
+            )
             
             // Error message
             errorMessage?.let { error ->

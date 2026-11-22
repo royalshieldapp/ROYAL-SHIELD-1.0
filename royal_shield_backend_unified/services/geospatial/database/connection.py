@@ -85,14 +85,22 @@ def get_db_context() -> Generator[Session, None, None]:
 
 def init_db():
     """Initialize database (create tables if not exist)"""
+    global engine, SessionLocal
     from api.routes import billing as _billing_models  # noqa: F401
     from api.routes import threat_map as _threat_map_models  # noqa: F401
     from services.data_ingestion import storage as _forecast_storage  # noqa: F401
     from services.forecast import models as _forecast_models  # noqa: F401
     from services.loyalty import models as _loyalty_models  # noqa: F401
     logger.info("Initializing database at host: %s", settings.database_host)
-    Base.metadata.create_all(bind=engine)
-    logger.info("Database initialized successfully")
+    try:
+        Base.metadata.create_all(bind=engine)
+        logger.info("Database initialized successfully")
+    except Exception as e:
+        logger.warning("Primary database connection failed (%s). Falling back to SQLite dev.db.", e)
+        engine = create_engine("sqlite:///./dev.db", connect_args={"check_same_thread": False}, pool_pre_ping=True)
+        SessionLocal.configure(bind=engine)
+        Base.metadata.create_all(bind=engine)
+        logger.info("SQLite fallback database initialized successfully")
 
 
 def close_db():

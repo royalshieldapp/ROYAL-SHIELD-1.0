@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.royalshield.app.MalwareScanner
 import com.royalshield.app.models.*
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -207,34 +209,35 @@ fun ReportsCenterScreen(onBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                if (!isGenerating) {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                isGenerating = true
-                                try {
-                                    val newReport = generatePdfReport(context, selectedReportType!!) { progress ->
-                                        scanProgressText = progress
-                                    }
-                                    val updated = reports + newReport
-                                    reports = updated
-                                    saveReports(context, updated)
-                                    selectedReportType = null
-                                    Toast.makeText(context, "Report generated successfully!", Toast.LENGTH_SHORT).show()
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                    Toast.makeText(context, "Error generating report: ${e.message}", Toast.LENGTH_LONG).show()
-                                } finally {
-                                    isGenerating = false
-                                    scanProgressText = ""
+                RoyalGoldButton(
+                    text = if (isGenerating) "Generating..." else "Generate",
+                    onClick = {
+                        scope.launch {
+                            isGenerating = true
+                            try {
+                                val newReport = generatePdfReport(context, selectedReportType!!) { progress ->
+                                    scanProgressText = progress
                                 }
+                                val updated = reports + newReport
+                                reports = updated
+                                saveReports(context, updated)
+                                selectedReportType = null
+                                Toast.makeText(context, "Report generated successfully!", Toast.LENGTH_SHORT).show()
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                                Toast.makeText(context, "Error generating report: ${e.message}", Toast.LENGTH_LONG).show()
+                            } finally {
+                                isGenerating = false
+                                scanProgressText = ""
                             }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-                    ) {
-                        Text("Generate", color = Color.Black, fontWeight = FontWeight.Bold)
-                    }
-                }
+                        }
+                    },
+                    modifier = Modifier.width(140.dp),
+                    height = 44.dp,
+                    enabled = !isGenerating,
+                    isLoading = isGenerating,
+                    style = RoyalGoldButtonStyle.PILL
+                )
             },
             dismissButton = {
                 if (!isGenerating) {

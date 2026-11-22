@@ -28,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.royalshield.app.ui.theme.*
@@ -81,7 +83,7 @@ enum class StoreRoute { HOME, DETAILS, BUY, EARN, REWARDS }
 fun MarketplaceScreen(onBack: () -> Unit) {
     var currentRoute by remember { mutableStateOf(StoreRoute.HOME) }
     var selectedItem by remember { mutableStateOf<RewardItem?>(null) }
-    var userBalance by remember { mutableIntStateOf(850) }
+    var userBalance by remember { mutableIntStateOf(try { com.royalshield.app.managers.PreferencesManager.getLoyaltyPoints() } catch (e: Exception) { 0 }) }
 
     // Dialogs
     var showConfirmDialog by remember { mutableStateOf(false) }
@@ -124,6 +126,9 @@ fun MarketplaceScreen(onBack: () -> Unit) {
             onConfirm = {
                 showConfirmDialog = false
                 userBalance -= selectedItem!!.price
+                try {
+                    com.royalshield.app.managers.PreferencesManager.saveLoyaltyPoints(userBalance)
+                } catch (e: Exception) {}
                 showSuccessDialog = true
             }
         )
@@ -251,9 +256,13 @@ fun BalanceCard(balance: Int, onBuyPoints: () -> Unit, onEarnPoints: () -> Unit)
             Spacer(modifier = Modifier.height(20.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Button(onClick = onBuyPoints, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = SpaceDeep), shape = RoundedCornerShape(8.dp)) {
-                    Text("BUY POINTS", fontWeight = FontWeight.Bold)
-                }
+                RoyalGoldButton(
+                    text = "BUY POINTS",
+                    onClick = onBuyPoints,
+                    modifier = Modifier.weight(1f),
+                    height = 48.dp,
+                    style = RoyalGoldButtonStyle.SQUARE
+                )
                 OutlinedButton(onClick = onEarnPoints, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = RoyalGold), border = androidx.compose.foundation.BorderStroke(1.dp, RoyalGold), shape = RoundedCornerShape(8.dp)) {
                     Text("EARN POINTS", fontWeight = FontWeight.Bold)
                 }
@@ -612,9 +621,13 @@ fun ConfirmRedemptionDialog(item: RewardItem, onCancel: () -> Unit, onConfirm: (
                     OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.Gray), shape = RoundedCornerShape(8.dp)) {
                         Text("CANCEL")
                     }
-                    Button(onClick = onConfirm, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = SpaceDeep), shape = RoundedCornerShape(8.dp)) {
-                        Text("REDEEM", fontWeight = FontWeight.Bold)
-                    }
+                    RoyalGoldButton(
+                        text = "REDEEM",
+                        onClick = onConfirm,
+                        modifier = Modifier.weight(1f),
+                        height = 44.dp,
+                        style = RoyalGoldButtonStyle.SQUARE
+                    )
                 }
             }
         }
@@ -637,9 +650,13 @@ fun RewardUnlockedDialog(onViewRewards: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Button(onClick = onViewRewards, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = SpaceDeep), shape = RoundedCornerShape(8.dp)) {
-                    Text("VIEW MY REWARDS", fontWeight = FontWeight.Bold)
-                }
+                RoyalGoldButton(
+                    text = "VIEW MY REWARDS",
+                    onClick = onViewRewards,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 48.dp,
+                    style = RoyalGoldButtonStyle.SQUARE
+                )
             }
         }
     }

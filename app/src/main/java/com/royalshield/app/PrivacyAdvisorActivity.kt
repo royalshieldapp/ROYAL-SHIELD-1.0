@@ -179,31 +179,17 @@ fun PrivacyAdvisorScreen(onBack: () -> Unit) {
 
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        Button(
+                        com.royalshield.app.ui.components.RoyalGoldButton(
+                            text = "Start Scan",
+                            icon = Icons.Default.Security,
                             onClick = {
                                 hasStartedScan = true
                                 scanTrigger++
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Security,
-                                contentDescription = null,
-                                tint = Color.Black,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Start Scan",
-                                color = Color.Black,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
+                            modifier = Modifier.fillMaxWidth(),
+                            height = 54.dp,
+                            style = com.royalshield.app.ui.components.RoyalGoldButtonStyle.PILL
+                        )
                     }
                 } else if (isLoading) {
                     Column(

@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.components.RoyalGradientBackground
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.viewmodels.ProfileViewModel
@@ -49,9 +51,9 @@ fun ProfileScreen(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = { Text("Perfil", color = RoyalGold, fontWeight = FontWeight.Bold) },
-                    navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Volver", tint = RoyalGold) } },
-                    actions = { IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Configuración", tint = RoyalGold) } },
+                    title = { Text("Profile", color = RoyalGold, fontWeight = FontWeight.Bold) },
+                    navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = RoyalGold) } },
+                    actions = { IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Settings", tint = RoyalGold) } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
             }
@@ -62,43 +64,46 @@ fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (profile.photoUrl.isNullOrBlank()) {
-                    Icon(Icons.Default.AccountCircle, "Foto de perfil", tint = RoyalGold, modifier = Modifier.size(92.dp).border(1.5.dp, RoyalGold, CircleShape).padding(10.dp))
+                    Icon(Icons.Default.AccountCircle, "Profile photo", tint = RoyalGold, modifier = Modifier.size(92.dp).border(1.5.dp, RoyalGold, CircleShape).padding(10.dp))
                 } else {
-                    AsyncImage(model = profile.photoUrl, contentDescription = "Foto de perfil", modifier = Modifier.size(92.dp).clip(CircleShape).border(1.5.dp, RoyalGold, CircleShape))
+                    AsyncImage(model = profile.photoUrl, contentDescription = "Profile photo", modifier = Modifier.size(92.dp).clip(CircleShape).border(1.5.dp, RoyalGold, CircleShape))
                 }
-                Text(profile.email.ifBlank { "Cuenta no autenticada" }, color = Color.LightGray, fontSize = 13.sp)
+                Text(profile.email.ifBlank { "Unauthenticated account" }, color = Color.LightGray, fontSize = 13.sp)
 
                 if (state.isLoading) {
                     CircularProgressIndicator(color = RoyalGold)
                 } else {
-                    ProfileField(profile.displayName, { value -> profileViewModel.updateProfile { it.copy(displayName = value.take(60)) } }, "Nombre completo")
-                    ProfileField(profile.phone, { value -> profileViewModel.updateProfile { it.copy(phone = value.take(25)) } }, "Teléfono", KeyboardType.Phone)
-                    ProfileField(profile.city, { value -> profileViewModel.updateProfile { it.copy(city = value.take(80)) } }, "Ciudad")
-                    ProfileField(profile.country, { value -> profileViewModel.updateProfile { it.copy(country = value.take(80)) } }, "País")
-                    ProfileField(profile.emergencyPhone, { value -> profileViewModel.updateProfile { it.copy(emergencyPhone = value.take(25)) } }, "Teléfono principal de emergencia", KeyboardType.Phone)
+                    ProfileField(profile.displayName, { value -> profileViewModel.updateProfile { it.copy(displayName = value.take(60)) } }, "Full Name")
+                    ProfileField(profile.phone, { value -> profileViewModel.updateProfile { it.copy(phone = value.take(25)) } }, "Phone", KeyboardType.Phone)
+                    ProfileField(profile.city, { value -> profileViewModel.updateProfile { it.copy(city = value.take(80)) } }, "City")
+                    ProfileField(profile.country, { value -> profileViewModel.updateProfile { it.copy(country = value.take(80)) } }, "Country")
+                    ProfileField(profile.emergencyPhone, { value -> profileViewModel.updateProfile { it.copy(emergencyPhone = value.take(25)) } }, "Primary Emergency Phone", KeyboardType.Phone)
 
-                    Text("El teléfono de emergencia se cifra y permanece en este dispositivo.", color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
-                    Button(
+                    Text("Emergency phone is encrypted and stored locally on this device.", color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+                    RoyalGoldButton(
+                        text = if (state.isSaving) "Saving..." else "Save Changes",
                         onClick = profileViewModel::saveProfile,
                         enabled = !state.isSaving && state.isAuthenticated,
+                        isLoading = state.isSaving,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = Color.Black)
-                    ) { Text(if (state.isSaving) "Guardando..." else "Guardar cambios", fontWeight = FontWeight.Bold) }
+                        height = 50.dp,
+                        style = RoyalGoldButtonStyle.SQUARE
+                    )
                 }
 
                 TextButton(onClick = onOpenSettings) {
                     Icon(Icons.Default.Settings, null, tint = RoyalGold)
                     Spacer(Modifier.size(8.dp))
-                    Text("Seguridad, contactos y configuración", color = RoyalGold)
+                    Text("Security, contacts & settings", color = RoyalGold)
                 }
                 TextButton(enabled = state.isAuthenticated, onClick = {
                     profileViewModel.signOut()
-                    Toast.makeText(context, "Sesión cerrada", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Signed out", Toast.LENGTH_SHORT).show()
                     onSignedOut()
                 }) {
                     Icon(Icons.Default.Logout, null, tint = Color(0xFFFF6B6B))
                     Spacer(Modifier.size(8.dp))
-                    Text("Cerrar sesión", color = Color(0xFFFF6B6B))
+                    Text("Sign out", color = Color(0xFFFF6B6B))
                 }
             }
         }
