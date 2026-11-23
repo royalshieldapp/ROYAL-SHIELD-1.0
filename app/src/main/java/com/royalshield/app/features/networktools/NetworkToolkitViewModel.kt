@@ -55,26 +55,26 @@ private object NetworkDiagnosticsRepository {
     fun healthCheck(context: Context): NetworkToolResult {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = manager.activeNetwork
-            ?: return NetworkToolResult("Health Check", listOf("No hay una red activa"), false)
+            ?: return NetworkToolResult("Health Check", listOf("No active network connection"), false)
         val capabilities = manager.getNetworkCapabilities(network)
-            ?: return NetworkToolResult("Health Check", listOf("No se pudieron leer las capacidades de red"), false)
+            ?: return NetworkToolResult("Health Check", listOf("Unable to read network capabilities"), false)
         val hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         val metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
         val transport = when {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Celular"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Cellular"
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-            else -> "Otro"
+            else -> "Other"
         }
         return NetworkToolResult(
             "Health Check",
             listOf(
-                "Transporte: $transport",
-                "Capacidad de Internet: ${yesNo(hasInternet)}",
-                "Conexión validada por Android: ${yesNo(validated)}",
-                "Red de consumo medido: ${yesNo(metered)}"
+                "Transport: $transport",
+                "Internet capability: ${yesNo(hasInternet)}",
+                "Connection validated by Android: ${yesNo(validated)}",
+                "Metered network: ${yesNo(metered)}"
             ),
             validated
         )
@@ -83,9 +83,9 @@ private object NetworkDiagnosticsRepository {
     fun dhcpInfo(context: Context): NetworkToolResult {
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = connectivity.activeNetwork
-            ?: return NetworkToolResult("Network Configuration", listOf("No hay una red activa"), false)
+            ?: return NetworkToolResult("Network Configuration", listOf("No active network connection"), false)
         val properties = connectivity.getLinkProperties(network)
-            ?: return NetworkToolResult("Network Configuration", listOf("Configuración de red no disponible"), false)
+            ?: return NetworkToolResult("Network Configuration", listOf("Network configuration unavailable"), false)
         val addresses = properties.linkAddresses.map { it.address.hostAddress.orEmpty() }
         val gateways = properties.routes.filter { it.isDefaultRoute }.mapNotNull { it.gateway?.hostAddress }
         val dns = properties.dnsServers.mapNotNull { it.hostAddress }
@@ -93,10 +93,10 @@ private object NetworkDiagnosticsRepository {
             "Network Configuration",
             buildList {
                 add("Interfaz: ${properties.interfaceName ?: "Desconocida"}")
-                addAll(addresses.map { "IP local: $it" })
+                addAll(addresses.map { "Local IP: $it" })
                 addAll(gateways.map { "Gateway: $it" })
                 addAll(dns.map { "DNS: $it" })
-                if (properties.domains != null) add("Dominio: ${properties.domains}")
+                if (properties.domains != null) add("Domain: ${properties.domains}")
             },
             addresses.isNotEmpty()
         )
@@ -109,7 +109,7 @@ private object NetworkDiagnosticsRepository {
         val elapsed = (System.nanoTime() - started) / 1_000_000
         NetworkToolResult(
             "DNS Lookup",
-            listOf("Host: $cleanHost", "Tiempo: ${elapsed.coerceAtLeast(1)} ms") + addresses.map { "Dirección: $it" },
+            listOf("Host: $cleanHost", "Time: ${elapsed.coerceAtLeast(1)} ms") + addresses.map { "Address: $it" },
             addresses.isNotEmpty()
         )
     }
@@ -131,7 +131,7 @@ private object NetworkDiagnosticsRepository {
         if (successful.isEmpty()) {
             NetworkToolResult(
                 "TCP Ping",
-                listOf("Host: $cleanHost", "IP: ${address.hostAddress}", "Sin respuesta TCP en puertos 443 o 80"),
+                listOf("Host: $cleanHost", "IP: ${address.hostAddress}", "No TCP response on ports 443 or 80"),
                 false
             )
         } else {
@@ -141,9 +141,9 @@ private object NetworkDiagnosticsRepository {
                 listOf(
                     "Host: $cleanHost",
                     "IP: ${address.hostAddress}",
-                    "Puerto: ${best.key}",
-                    "Promedio: ${best.value.average().toInt()} ms",
-                    "Intentos correctos: ${best.value.size}/3"
+                    "Port: ${best.key}",
+                    "Average: ${best.value.average().toInt()} ms",
+                    "Successful attempts: ${best.value.size}/3"
                 ),
                 true
             )
@@ -153,7 +153,7 @@ private object NetworkDiagnosticsRepository {
     suspend fun traceroute(host: String): NetworkToolResult = withContext(Dispatchers.IO) {
         val cleanHost = validatedHost(host)
         val pingBinary = "/system/bin/ping"
-        val lines = mutableListOf("Destino: $cleanHost")
+        val lines = mutableListOf("Destination: $cleanHost")
         var reached = false
         for (ttl in 1..15) {
             val process = runCatching {
@@ -163,7 +163,7 @@ private object NetworkDiagnosticsRepository {
             }.getOrElse {
                 return@withContext NetworkToolResult(
                     "Traceroute",
-                    listOf("Traceroute no está disponible en este dispositivo"),
+                    listOf("Traceroute is not available on this device"),
                     false
                 )
             }
@@ -201,8 +201,8 @@ private object NetworkDiagnosticsRepository {
         val ranked = results.sortedBy { if (it.third) it.second else Long.MAX_VALUE }
         NetworkToolResult(
             "DNS Benchmark",
-            listOf("Consulta: $cleanHost") + ranked.map { (name, ms, ok) ->
-                if (ok) "$name: $ms ms" else "$name: sin respuesta"
+            listOf("Query: $cleanHost") + ranked.map { (name, ms, ok) ->
+                if (ok) "$name: $ms ms" else "$name: no response"
             },
             ranked.any { it.third }
         )
@@ -211,17 +211,17 @@ private object NetworkDiagnosticsRepository {
     @SuppressLint("MissingPermission")
     suspend fun wifiScan(context: Context): NetworkToolResult {
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        if (!wifi.isWifiEnabled) return NetworkToolResult("Wi-Fi Scanner", listOf("Wi-Fi está desactivado"), false)
+        if (!wifi.isWifiEnabled) return NetworkToolResult("Wi-Fi Scanner", listOf("Wi-Fi is disabled"), false)
         val freshResults = withTimeoutOrNull(7_000) { awaitWifiScan(context.applicationContext, wifi) }
         val results = (freshResults ?: wifi.scanResults).distinctBy { it.BSSID }.sortedByDescending { it.level }
         val lines = results.take(25).map { result ->
-            val ssid = result.SSID.ifBlank { "Red oculta" }
+            val ssid = result.SSID.ifBlank { "Hidden network" }
             val security = securityLabel(result)
             "$ssid · ${result.level} dBm · $security"
         }
         return NetworkToolResult(
             "Wi-Fi Scanner",
-            if (lines.isEmpty()) listOf("No se detectaron redes. Activa ubicación e inténtalo nuevamente.") else lines,
+            if (lines.isEmpty()) listOf("No networks detected. Enable location and try again.") else lines,
             lines.isNotEmpty()
         )
     }
@@ -260,7 +260,7 @@ private object NetworkDiagnosticsRepository {
         NetworkToolResult(
             "Authorized Port Scan",
             listOf("Host: $cleanHost", "IP: ${address.hostAddress}") +
-                if (open.isEmpty()) listOf("No se detectaron puertos TCP comunes abiertos")
+                if (open.isEmpty()) listOf("No common open TCP ports detected")
                 else open.map { "Puerto $it: ${commonPorts[it] ?: "Servicio desconocido"}" },
             true
         )
@@ -268,26 +268,26 @@ private object NetworkDiagnosticsRepository {
 
     suspend fun routerAudit(context: Context): NetworkToolResult = withContext(Dispatchers.IO) {
         val gateway = gatewayAddress(context)
-            ?: return@withContext NetworkToolResult("Router Security Audit", listOf("Gateway Wi-Fi no disponible"), false)
+            ?: return@withContext NetworkToolResult("Router Security Audit", listOf("Wi-Fi gateway unavailable"), false)
         val ports = listOf(21, 22, 23, 53, 80, 443, 5000, 8080, 8443)
         val open = scanPorts(gateway, ports, 500)
         val findings = mutableListOf("Router: $gateway")
         when {
-            23 in open -> findings += "ALTO: Telnet (23) está expuesto; desactívalo"
-            else -> findings += "Correcto: Telnet (23) no está expuesto"
+            23 in open -> findings += "HIGH: Telnet (23) is exposed; please disable it"
+            else -> findings += "OK: Telnet (23) is not exposed"
         }
-        if (21 in open) findings += "ALTO: FTP (21) está expuesto; usa administración cifrada"
-        if (80 in open && 443 !in open && 8443 !in open) findings += "MEDIO: panel HTTP sin HTTPS detectado"
-        if (443 in open || 8443 in open) findings += "HTTPS de administración detectado"
-        if (22 in open) findings += "INFO: SSH (22) está accesible en la red local"
-        if (open.isEmpty()) findings += "No se detectaron servicios TCP administrativos comunes"
-        findings += "Revisa firmware, contraseña administrativa, WPS y acceso remoto manualmente"
+        if (21 in open) findings += "HIGH: FTP (21) is exposed; use encrypted administration"
+        if (80 in open && 443 !in open && 8443 !in open) findings += "MEDIUM: HTTP panel without HTTPS detected"
+        if (443 in open || 8443 in open) findings += "Administrative HTTPS detected"
+        if (22 in open) findings += "INFO: SSH (22) is accessible on local network"
+        if (open.isEmpty()) findings += "No common administrative TCP services detected"
+        findings += "Check firmware, administrative password, WPS, and remote access manually"
         NetworkToolResult("Router Security Audit", findings, 21 !in open && 23 !in open)
     }
 
     suspend fun cameraDiscovery(context: Context): NetworkToolResult = withContext(Dispatchers.IO) {
         val prefix = localIpv4Prefix(context)
-            ?: return@withContext NetworkToolResult("Camera Discovery", listOf("No se pudo determinar la subred Wi-Fi"), false)
+            ?: return@withContext NetworkToolResult("Camera Discovery", listOf("Unable to determine Wi-Fi subnet"), false)
         val ownIp = deviceIpv4(context)
         val ports = listOf(554, 8000, 8080, 8899)
         val semaphore = Semaphore(32)
@@ -305,10 +305,10 @@ private object NetworkDiagnosticsRepository {
             }.awaitAll().filterNotNull()
         }
         val lines = if (devices.isEmpty()) {
-            listOf("No se detectaron servicios típicos de cámaras en $prefix.0/24")
+            listOf("No typical camera services detected in $prefix.0/24")
         } else {
-            listOf("Posibles dispositivos; confirma cada uno antes de actuar:") + devices.take(30).map { (host, open) ->
-                "$host · puertos ${open.joinToString()}"
+            listOf("Potential devices; confirm each before taking action:") + devices.take(30).map { (host, open) ->
+                "$host · ports ${open.joinToString()}"
             }
         }
         NetworkToolResult("Camera Discovery", lines, true)
@@ -355,8 +355,8 @@ private object NetworkDiagnosticsRepository {
             "WPA3" in caps || "SAE" in caps -> "WPA3"
             "WPA2" in caps || "RSN" in caps -> "WPA2"
             "WPA" in caps -> "WPA"
-            "WEP" in caps -> "WEP (insegura)"
-            else -> "Abierta"
+            "WEP" in caps -> "WEP (insecure)"
+            else -> "Open"
         }
     }
 
@@ -367,12 +367,12 @@ private object NetworkDiagnosticsRepository {
             .substringBefore('/')
             .substringBefore(':')
             .trimEnd('.')
-        require(cleanHost.matches(Regex("^[A-Za-z0-9.-]{1,253}$"))) { "Introduce un hostname o IPv4 válido" }
-        require(!cleanHost.contains("..") && cleanHost.split('.').none { it.isBlank() }) { "Hostname inválido" }
+        require(cleanHost.matches(Regex("^[A-Za-z0-9.-]{1,253}$"))) { "Enter a valid hostname or IPv4" }
+        require(!cleanHost.contains("..") && cleanHost.split('.').none { it.isBlank() }) { "Invalid hostname" }
         return cleanHost
     }
 
-    private fun yesNo(value: Boolean) = if (value) "Sí" else "No"
+    private fun yesNo(value: Boolean) = if (value) "Yes" else "No"
 }
 
 data class NetworkToolkitUiState(val isRunning: Boolean = false, val result: NetworkToolResult? = null)
@@ -394,7 +394,7 @@ class NetworkToolkitViewModel(application: Application) : AndroidViewModel(appli
 
     fun permissionDenied() {
         _uiState.value = NetworkToolkitUiState(
-            result = NetworkToolResult("Wi-Fi Scanner", listOf("Permiso de dispositivos cercanos y ubicación requerido"), false)
+            result = NetworkToolResult("Wi-Fi Scanner", listOf("Nearby devices and location permission required"), false)
         )
     }
 
@@ -406,7 +406,7 @@ class NetworkToolkitViewModel(application: Application) : AndroidViewModel(appli
                 onSuccess = { NetworkToolkitUiState(result = it) },
                 onFailure = {
                     NetworkToolkitUiState(
-                        result = NetworkToolResult(title, listOf(it.message ?: "El diagnóstico falló"), false)
+                        result = NetworkToolResult(title, listOf(it.message ?: "Diagnostic failed"), false)
                     )
                 }
             )
@@ -421,7 +421,7 @@ class NetworkToolkitViewModel(application: Application) : AndroidViewModel(appli
             _uiState.value = NetworkToolkitUiState(isRunning = true)
             _uiState.value = runCatching { block() }.fold(
                 onSuccess = { NetworkToolkitUiState(result = it) },
-                onFailure = { NetworkToolkitUiState(result = NetworkToolResult("Network Toolkit", listOf("No se pudo leer la red"), false)) }
+                onFailure = { NetworkToolkitUiState(result = NetworkToolResult("Network Toolkit", listOf("Unable to read network"), false)) }
             )
         }
     }

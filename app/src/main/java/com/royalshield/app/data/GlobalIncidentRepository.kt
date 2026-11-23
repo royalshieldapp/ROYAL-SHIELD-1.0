@@ -30,8 +30,8 @@ object GlobalIncidentRepository {
     suspend fun getIncidents(): List<Incident> {
         delay(1000) // Simulate network latency
         return listOf(
-            Incident(1, "Theft reported", "Theft", 4.6097, -74.0817, "Robo a mano armada reportado cerca de la plaza central."),
-            Incident(2, "Manifestation", "Protest", 4.6200, -74.0900, "Protesta pacifica bloqueando la via principal."),
+            Incident(1, "Theft reported", "Theft", 4.6097, -74.0817, "Armed robbery reported near the central plaza."),
+            Incident(2, "Manifestation", "Protest", 4.6200, -74.0900, "Peaceful protest blocking the main avenue."),
             Incident(3, "Suspicious Activity", "Suspicious", 4.6150, -74.0850, "People loitering near parked vehicles.")
         )
     }

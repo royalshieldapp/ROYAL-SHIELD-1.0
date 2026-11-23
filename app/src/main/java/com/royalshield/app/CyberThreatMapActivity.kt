@@ -127,8 +127,12 @@ fun CyberThreatMapScreen(
             shieldActive = shieldModeActive,
             showRiskHeatmap = showRiskHeatmap,
             riskZones = riskState.riskZones,
+            normalizedZones = riskState.normalizedRiskZones,
             hotspots = riskState.hotspots,
             userLocation = userLocation,
+            onZoneClick = { zone ->
+                riskViewModel.selectNormalizedZone(zone)
+            },
             onMapClick = { latLng -> 
                 if (showRiskHeatmap) {
                     riskViewModel.onMapClick(latLng.latitude, latLng.longitude)
@@ -173,15 +177,22 @@ fun CyberThreatMapScreen(
                 }
                 
                 // RIGHT CONTROLS
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    com.royalshield.app.ui.components.ForecastHorizonToggle(
+                        mode = riskState.horizonMode,
+                        onModeChange = { mode -> riskViewModel.setHorizonMode(mode) }
+                    )
+
                     // Risk Heatmap Toggle (New)
                     IconButton(
                         onClick = { 
                             showRiskHeatmap = !showRiskHeatmap
                             if (showRiskHeatmap) {
                                 // Load data for user area
-                                val offset = 0.1
+                                val offset = 0.15
                                 riskViewModel.loadRiskMap(
                                     userLocation.latitude - offset, 
                                     userLocation.longitude - offset, 
@@ -197,7 +208,7 @@ fun CyberThreatMapScreen(
                             }
                         },
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(38.dp)
                             .background(
                                 if(showRiskHeatmap) Color(0xFFFF3B30).copy(alpha=0.3f) 
                                 else Color.Black.copy(alpha=0.6f), 
@@ -213,7 +224,8 @@ fun CyberThreatMapScreen(
                         Icon(
                             Icons.Default.Layers, 
                             "Risk Map", 
-                            tint = if(showRiskHeatmap) Color(0xFFFF3B30) else RoyalGold
+                            tint = if(showRiskHeatmap) Color(0xFFFF3B30) else RoyalGold,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
@@ -221,11 +233,36 @@ fun CyberThreatMapScreen(
                     IconButton(
                         onClick = { shieldModeActive = !shieldModeActive },
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(38.dp)
                             .background(if(shieldModeActive) Color(0xFF00E676).copy(alpha=0.2f) else Color.Black.copy(alpha=0.6f), CircleShape)
                             .border(1.dp, if(shieldModeActive) Color(0xFF00E676) else RoyalGold.copy(alpha=0.3f), CircleShape)
                     ) {
-                        Icon(Icons.Default.Security, "Shield", tint = if(shieldModeActive) Color(0xFF00E676) else RoyalGold)
+                        Icon(Icons.Default.Security, "Shield", tint = if(shieldModeActive) Color(0xFF00E676) else RoyalGold, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
+            // Notice / Status banner if in 30 MIN forecast
+            if (riskState.forecastNotice != null) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = Color(0xFF1E293B).copy(alpha = 0.9f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.4f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Info, contentDescription = null, tint = RoyalGold, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = riskState.forecastNotice ?: "",
+                            color = Color.White,
+                            fontSize = 11.sp
+                        )
                     }
                 }
             }
@@ -248,6 +285,7 @@ fun CyberThreatMapScreen(
                         RiskLegendItem(Color(0xFFFF3B30), "CRITICAL")
                         RiskLegendItem(Color(0xFFFF9800), "HIGH")
                         RiskLegendItem(Color(0xFFFFEB3B), "MEDIUM")
+                        RiskLegendItem(Color(0xFF00E5FF), "GUARDED")
                         RiskLegendItem(Color(0xFF00E676), "LOW")
                     }
                 }
@@ -385,22 +423,11 @@ fun CyberThreatMapScreen(
                             }
                             MapTab.REPORTS -> {
                                 PanelHeader("COMMUNITY REPORTS")
-                                ThreatDetailedCard(
-                                    type = "ASSAULT",
-                                    typeColor = Color(0xFFFF3B30),
-                                    distance = "1.2km away",
-                                    time = "15 min ago",
-                                    icon = Icons.Default.Report,
-                                    onClick = {
-                                        // Mock relocation near user
-                                        coroutineScope.launch {
-                                            cameraPositionState.animate(
-                                                com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(
-                                                    LatLng(userLocation.latitude + 0.0033, userLocation.longitude - 0.0032), 16f
-                                                )
-                                            )
-                                        }
-                                    }
+                                Text(
+                                    "No verified community reports in your sector. Monitoring live feed...",
+                                    color = Color.Gray,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(16.dp)
                                 )
                             }
                         }
@@ -409,9 +436,21 @@ fun CyberThreatMapScreen(
             }
         }
         
-        // 4. RISK EXPLANATION SHEET (NEW)
-        // Slides up when a zone is selected
-        if (riskState.selectedZone != null) {
+        // 4. RISK EXPLANATION / RISK ZONE BOTTOM SHEET
+        if (riskState.selectedNormalizedZone != null) {
+            com.royalshield.app.ui.components.RiskZoneBottomSheet(
+                zone = riskState.selectedNormalizedZone!!,
+                onDismiss = { riskViewModel.clearSelection() },
+                onNavigateZone = {
+                    val target = LatLng(riskState.selectedNormalizedZone!!.latitude, riskState.selectedNormalizedZone!!.longitude)
+                    coroutineScope.launch {
+                        cameraPositionState.animate(
+                            com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(target, 15f)
+                        )
+                    }
+                }
+            )
+        } else if (riskState.selectedZone != null) {
             RiskExplanationSheet(
                 zoneDetails = riskState.selectedZone!!,
                 onDismiss = { riskViewModel.clearSelection() },
@@ -517,8 +556,10 @@ fun MapSimulation(
     shieldActive: Boolean,
     showRiskHeatmap: Boolean = false,
     riskZones: List<RiskFeature> = emptyList(),
+    normalizedZones: List<com.royalshield.app.features.riskprediction.data.models.NormalizedRiskZone> = emptyList(),
     hotspots: List<Hotspot> = emptyList(),
     userLocation: LatLng,
+    onZoneClick: (com.royalshield.app.features.riskprediction.data.models.NormalizedRiskZone) -> Unit = {},
     onMapClick: (LatLng) -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -565,19 +606,22 @@ fun MapSimulation(
                 icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE)
             )
 
-            // Threat Markers (Standard)
-            if (tab == MapTab.THREATS || tab == MapTab.REPORTS) {
-                // Mock Theft near user
-                Marker(
-                    state = MarkerState(position = LatLng(userLocation.latitude + 0.0033, userLocation.longitude - 0.0032)),
-                    title = "THEFT REPORTED",
-                    snippet = "450m away - 2 min ago",
-                    icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
-                )
-            }
-            
-            // ========== RISK HEATMAP LAYER ==========
-            if (showRiskHeatmap && riskZones.isNotEmpty()) {
+            // ========== NORMALIZED H3 POLYGONS ==========
+            if (showRiskHeatmap && normalizedZones.isNotEmpty()) {
+                normalizedZones.forEach { zone ->
+                    if (zone.polygon.isNotEmpty()) {
+                        com.google.maps.android.compose.Polygon(
+                            points = zone.polygon,
+                            fillColor = zone.riskLevel.color.copy(alpha = 0.35f),
+                            strokeColor = zone.riskLevel.color,
+                            strokeWidth = 2.5f,
+                            clickable = true,
+                            onClick = { onZoneClick(zone) }
+                        )
+                    }
+                }
+            } else if (showRiskHeatmap && riskZones.isNotEmpty()) {
+                // Fallback to heat tile provider if normalized zones not yet populated
                 val weightedPoints = remember(riskZones) {
                     riskZonesToWeightedPoints(riskZones)
                 }
@@ -609,10 +653,12 @@ fun MapSimulation(
                         title = "HOTSPOT: ${hotspot.riskLevel}",
                         snippet = "${hotspot.eventCount} incidents",
                         icon = BitmapDescriptorFactory.defaultMarker(
-                            when(hotspot.riskLevel) {
+                            when(hotspot.riskLevel.uppercase()) {
                                 "CRITICAL" -> BitmapDescriptorFactory.HUE_RED
                                 "HIGH" -> BitmapDescriptorFactory.HUE_ORANGE
-                                else -> BitmapDescriptorFactory.HUE_YELLOW
+                                "ELEVATED", "MEDIUM" -> BitmapDescriptorFactory.HUE_YELLOW
+                                "GUARDED" -> BitmapDescriptorFactory.HUE_CYAN
+                                else -> BitmapDescriptorFactory.HUE_GREEN
                             }
                         )
                     )

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -158,6 +159,7 @@ fun LiveCyberThreatMap(
     state: ThreatMapUiState,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onNavigateToMap: (() -> Unit)? = null,
 ) {
     val cameraState = rememberCameraPositionState()
     val transition = rememberInfiniteTransition(label = "threat-pulse")
@@ -183,12 +185,22 @@ fun LiveCyberThreatMap(
             .border(1.dp, Color(0xFF35D7FF).copy(alpha = 0.38f), RoundedCornerShape(20.dp)),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onNavigateToMap != null) Modifier.clickable { onNavigateToMap() }
+                    else Modifier
+                )
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("LIVE SATELLITE CYBER MAP", color = Color(0xFF35D7FF), fontSize = 12.sp, fontWeight = FontWeight.Black)
-                Text("Verified Royal Shield signals", color = Color.White.copy(alpha = 0.62f), fontSize = 10.sp)
+                Text(
+                    text = if (onNavigateToMap != null) "Verified Royal Shield signals · Tap to expand full map" else "Verified Royal Shield signals",
+                    color = Color.White.copy(alpha = 0.62f),
+                    fontSize = 10.sp
+                )
             }
             if (state.isLoading) {
                 CircularProgressIndicator(modifier = Modifier.width(22.dp).height(22.dp), strokeWidth = 2.dp, color = Color(0xFF35D7FF))

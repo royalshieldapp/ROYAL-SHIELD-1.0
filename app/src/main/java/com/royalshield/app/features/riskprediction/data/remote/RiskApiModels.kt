@@ -45,7 +45,12 @@ data class RiskMapMetadata(
     val bbox: BoundingBox,
     val resolution: Int,
     @Json(name = "zone_count") val zoneCount: Int,
-    @Json(name = "generated_at") val generatedAt: String
+    @Json(name = "generated_at") val generatedAt: String,
+    val status: String? = null,
+    @Json(name = "data_freshness") val dataFreshness: String? = null,
+    val sources: List<String> = emptyList(),
+    @Json(name = "model_version") val modelVersion: String? = null,
+    val confidence: Double? = null,
 )
 
 
@@ -131,7 +136,13 @@ data class HotspotMetadata(
     @Json(name = "recent_events") val recentEvents: Int,
     @Json(name = "noise_points") val noisePoints: Int,
     @Json(name = "time_window_days") val timeWindowDays: Int,
-    @Json(name = "generated_at") val generatedAt: String
+    @Json(name = "generated_at") val generatedAt: String,
+    val status: String? = null,
+    @Json(name = "data_freshness") val dataFreshness: String? = null,
+    val sources: List<String> = emptyList(),
+    @Json(name = "model_version") val modelVersion: String? = null,
+    val confidence: Double? = null,
+    val method: String? = null,
 )
 
 // Prediction
@@ -149,21 +160,27 @@ data class LocationInput(
 
 
 data class PredictRiskResponse(
-    val predictions: List<RiskPrediction>,
-    @Json(name = "total_requested") val totalRequested: Int,
-    @Json(name = "total_predicted") val totalPredicted: Int,
-    @Json(name = "prediction_date") val predictionDate: String,
-    @Json(name = "generated_at") val generatedAt: String
+    val status: String? = null,
+    val predictions: List<RiskPrediction> = emptyList(),
+    @Json(name = "total_requested") val totalRequested: Int = 0,
+    @Json(name = "total_predicted") val totalPredicted: Int = 0,
+    @Json(name = "prediction_date") val predictionDate: String = "",
+    @Json(name = "generated_at") val generatedAt: String = "",
+    @Json(name = "data_freshness") val dataFreshness: String? = null,
+    val sources: List<String> = emptyList(),
+    @Json(name = "model_version") val modelVersion: String? = null,
+    val confidence: Double? = null
 )
 
 
 data class RiskPrediction(
-    val location: Map<String, Double>,  // {"lat": ..., "lng": ...}
-    @Json(name = "h3_cell") val h3Cell: String,
-    @Json(name = "predicted_risk_score") val predictedRiskScore: Double,
-    @Json(name = "predicted_risk_level") val predictedRiskLevel: String,
-    val confidence: Double,
-    @Json(name = "prediction_date") val predictionDate: String
+    val location: Map<String, Double> = emptyMap(),  // {"lat": ..., "lng": ...}
+    @Json(name = "h3_cell") val h3Cell: String = "",
+    @Json(name = "predicted_risk_score") val predictedRiskScore: Double = 0.0,
+    @Json(name = "predicted_risk_level") val predictedRiskLevel: String = "LOW",
+    val confidence: Double? = null,
+    @Json(name = "prediction_date") val predictionDate: String = "",
+    @Json(name = "predicted_event_count") val predictedEventCount: Double? = null
 )
 
 // Explanation
@@ -174,7 +191,7 @@ data class PredictionExplanation(
     @Json(name = "risk_level") val riskLevel: String,
     @Json(name = "top_factors") val topFactors: List<RiskFactor>,
     @Json(name = "natural_language") val naturalLanguage: String,
-    val confidence: Double
+    val confidence: Double? = null
 )
 
 

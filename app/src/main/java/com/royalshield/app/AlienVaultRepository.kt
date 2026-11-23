@@ -14,27 +14,30 @@ import java.util.concurrent.TimeUnit
 /**
  * Repository to fetch real-time threat data from AlienVault OTX.
  */
-class AlienVaultRepository {
-    private val client = OkHttpClient.Builder()
+class AlienVaultRepository(
+    private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(3, TimeUnit.SECONDS)
-        .build()
-
-    private val baseUrl = "https://otx.alienvault.com/api/v1"
+        .build(),
+    private val baseUrl: String = "https://otx.alienvault.com/api/v1",
+    private val apiKeyProvider: () -> String? = { PreferencesManager.getAlienVaultApiKey() }
+) {
+    private val gson = com.google.gson.Gson()
 
     private fun getApiKey(): String? {
-        return PreferencesManager.getAlienVaultApiKey()
+        return apiKeyProvider()
     }
 
     /**
      * Fetches recent "Pulses" (threat indicators) from OTX.
-     * Fallbacks to simulation if no API key is present.
+     * Returns empty list if no API key is configured, service fails, or no indicators found.
+     * Never returns simulated/mocked threats.
      */
     suspend fun getRecentThreats(lat: Double? = null, lng: Double? = null): List<ThreatAlert> = withContext(Dispatchers.IO) {
         val apiKey = getApiKey()
         if (apiKey.isNullOrBlank() || apiKey == "YOUR_OTX_KEY_HERE") {
-            Log.d("AlienVaultRepo", "No API Key found. Using Simulator mode.")
-            return@withContext getSimulatedThreats(lat, lng)
+            Log.d("AlienVaultRepo", "No valid AlienVault API Key configured. Returning empty threat list.")
+            return@withContext emptyList()
         }
 
         try {
@@ -47,37 +50,35 @@ class AlienVaultRepository {
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) {
                 Log.e("AlienVaultRepo", "API Error: ${response.code}")
-                return@withContext getSimulatedThreats(lat, lng)
+                return@withContext emptyList()
             }
 
             val body = response.body?.string() ?: return@withContext emptyList()
-            val json = JSONObject(body)
-            val results = json.optJSONArray("results") ?: return@withContext emptyList()
+            val otxResponse = gson.fromJson(body, OtxResponse::class.java) ?: return@withContext emptyList()
+            val results = otxResponse.results ?: return@withContext emptyList()
             
             val alerts = mutableListOf<ThreatAlert>()
-            for (i in 0 until results.length()) {
-                val pulse = results.getJSONObject(i)
-                val indicators = pulse.optJSONArray("indicators")
+            for (i in results.indices) {
+                val pulse = results[i]
+                val indicators = pulse.indicators
                 
-                // Extract geographic indicators if present
-                if (indicators != null && indicators.length() > 0) {
-                    for (j in 0 until indicators.length()) {
-                        val indicator = indicators.getJSONObject(j)
-                        val type = indicator.optString("type")
+                if (!indicators.isNullOrEmpty()) {
+                    for (j in indicators.indices) {
+                        val indicator = indicators[j]
+                        val type = indicator.type
                         
-                        // We only want indicators with lat/lon for the map
                         if (type == "IPv4" || type == "URL") {
-                            val lat = indicator.optDouble("latitude", Double.NaN)
-                            val lon = indicator.optDouble("longitude", Double.NaN)
+                            val indicatorLat = indicator.latitude
+                            val indicatorLon = indicator.longitude
                             
-                            if (!lat.isNaN() && !lon.isNaN()) {
+                            if (indicatorLat != null && indicatorLon != null && !indicatorLat.isNaN() && !indicatorLon.isNaN()) {
                                 alerts.add(
                                     ThreatAlert(
-                                        id = "OTX_${pulse.optString("id")}_$j",
-                                        type = determineThreatType(pulse),
-                                        label = pulse.optString("name", "Unknown Threat"),
-                                        lat = lat,
-                                        lon = lon,
+                                        id = "OTX_${pulse.id ?: "pulse"}_$j",
+                                        type = determineThreatType(pulse.name),
+                                        label = pulse.name ?: "Unknown Threat",
+                                        lat = indicatorLat,
+                                        lon = indicatorLon,
                                         timestamp = System.currentTimeMillis()
                                     )
                                 )
@@ -86,40 +87,35 @@ class AlienVaultRepository {
                     }
                 }
             }
-            
-            // If we found real indicators, return them. Otherwise fallback.
-            if (alerts.isNotEmpty()) alerts else getSimulatedThreats(lat, lng)
-
+            alerts
         } catch (e: Exception) {
             Log.e("AlienVaultRepo", "Network Error in AlienVault OTX", e)
-            getSimulatedThreats(lat, lng)
+            emptyList()
         }
     }
 
-    private fun determineThreatType(pulse: JSONObject): ThreatType {
-        val name = pulse.optString("name").lowercase()
+    private fun determineThreatType(name: String?): ThreatType {
+        val lower = name?.lowercase() ?: ""
         return when {
-            name.contains("theft") || name.contains("phishing") -> ThreatType.THEFT
-            name.contains("protest") || name.contains("manifestation") -> ThreatType.MANIFESTATION
+            lower.contains("theft") || lower.contains("phishing") -> ThreatType.THEFT
+            lower.contains("protest") || lower.contains("manifestation") -> ThreatType.MANIFESTATION
             else -> ThreatType.SUSPICIOUS
         }
     }
-
-    /**
-     * Provides realistic simulated threat data when offline or no API key is present.
-     * Uses the user's current GPS location if provided, generating simulated threats around them.
-     */
-    private fun getSimulatedThreats(userLat: Double?, userLng: Double?): List<ThreatAlert> {
-        val baseLat = userLat ?: 4.6500 // Default to Bogota if no location is available
-        val baseLng = userLng ?: -74.0700
-
-        // Generate dynamic threats near the base location (+/- 0.05 degrees is ~ 5km)
-        return listOf(
-            ThreatAlert("S1", ThreatType.THEFT, "Botnet Activity Detected", baseLat + (Math.random() - 0.5) * 0.1, baseLng + (Math.random() - 0.5) * 0.1),
-            ThreatAlert("S2", ThreatType.SUSPICIOUS, "SQL Injection Attempt", baseLat + (Math.random() - 0.5) * 0.1, baseLng + (Math.random() - 0.5) * 0.1),
-            ThreatAlert("S3", ThreatType.MANIFESTATION, "Network Anomaly", baseLat + (Math.random() - 0.5) * 0.1, baseLng + (Math.random() - 0.5) * 0.1),
-            ThreatAlert("S4", ThreatType.THEFT, "API Exploit", baseLat + (Math.random() - 0.5) * 0.1, baseLng + (Math.random() - 0.5) * 0.1),
-            ThreatAlert("S5", ThreatType.SUSPICIOUS, "Malware Phoning Home", baseLat + (Math.random() - 0.5) * 0.1, baseLng + (Math.random() - 0.5) * 0.1)
-        )
-    }
 }
+
+private data class OtxResponse(
+    val results: List<OtxPulse>? = null
+)
+
+private data class OtxPulse(
+    val id: String? = null,
+    val name: String? = null,
+    val indicators: List<OtxIndicator>? = null
+)
+
+private data class OtxIndicator(
+    val type: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null
+)

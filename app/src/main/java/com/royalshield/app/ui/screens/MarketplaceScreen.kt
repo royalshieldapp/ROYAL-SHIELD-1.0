@@ -412,9 +412,7 @@ fun ItemDetails(item: RewardItem, onBack: () -> Unit, onRedeem: () -> Unit) {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Button(onClick = onRedeem, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = SpaceDeep), shape = RoundedCornerShape(8.dp)) {
-                Text("REDEEM NOW", fontWeight = FontWeight.Bold)
-            }
+            RoyalGoldButton(text = "REDEEM NOW", onClick = onRedeem, modifier = Modifier.fillMaxWidth(), height = 50.dp, style = RoyalGoldButtonStyle.SQUARE)
         }
     }
 }

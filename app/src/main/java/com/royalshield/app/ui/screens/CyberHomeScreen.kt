@@ -1,5 +1,12 @@
 package com.royalshield.app.ui.screens
 
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.BorderStroke
+import com.royalshield.app.data.ThreatBriefingItem
+import com.royalshield.app.data.ThreatBriefingRepository
+import kotlinx.coroutines.launch
+
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -30,6 +37,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
@@ -146,14 +154,14 @@ fun CyberHomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        "⚡ Next-Level Cybersecurity at Your Fingertips",
+                        "âš¡ Next-Level Cybersecurity at Your Fingertips",
                         color = RoyalGold,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        "🔒 Secure Your Digital Life, Effortlessly",
+                        "ðŸ”’ Secure Your Digital Life, Effortlessly",
                         color = Color.White.copy(alpha = 0.7f),
                         fontSize = 11.sp
                     )
@@ -193,8 +201,12 @@ fun CyberHomeScreen(
                     Spacer(modifier = Modifier.weight(1f))
                 }
 
-                // Armed Status Section
+                // Armed Status & Defense Section
                 var isSystemArmed by remember { mutableStateOf(PreferencesManager.isSystemArmed()) }
+                val vpnManager = remember { com.royalshield.app.vpn.VpnManager.getInstance(context) }
+                val vpnState by vpnManager.connectionState.collectAsState()
+                val isVpnActive = vpnState is com.royalshield.app.vpn.VpnState.Connected
+
                 DisposableEffect(Unit) {
                     val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
                         if (key == PreferencesManager.KEY_SYSTEM_ARMED) {
@@ -215,6 +227,7 @@ fun CyberHomeScreen(
                 ) {
                      ArmedStatusIndicator(
                          isArmed = isSystemArmed,
+                         isVpnConnected = isVpnActive,
                          onToggle = {
                              val targetState = !isSystemArmed
                              PreferencesManager.setSystemArmed(targetState, context)
@@ -328,6 +341,7 @@ fun CyberHomeScreen(
                     LiveCyberThreatMap(
                         state = threatMapState,
                         onRefresh = threatMapViewModel::refresh,
+                        onNavigateToMap = onNavigateToMap,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp),
@@ -580,7 +594,7 @@ private fun CybercrimeCostChart(
                     textAlign = android.graphics.Paint.Align.CENTER
                     isAntiAlias = true
                 }
-                drawText("USD TRILLIONS • PROVIDED DATASET • 2021–2026", size.width / 2f, 43.dp.toPx(), labelPaint)
+                drawText("USD TRILLIONS â€¢ PROVIDED DATASET â€¢ 2021â€“2026", size.width / 2f, 43.dp.toPx(), labelPaint)
                 years.forEachIndexed { index, year -> drawText(year, point(index).x, size.height - 12.dp.toPx(), labelPaint) }
                 val yPaint = android.graphics.Paint(labelPaint).apply { textAlign = android.graphics.Paint.Align.RIGHT }
                 listOf(5, 10, 15).forEach { tick ->
@@ -616,7 +630,7 @@ fun VulnerabilityAlertDialog(
                 Spacer(modifier = Modifier.height(12.dp))
                 vulnerabilities.forEach { v ->
                     Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                         Text("• ${v.title}", fontWeight = FontWeight.Bold, color = RoyalGold)
+                         Text("â€¢ ${v.title}", fontWeight = FontWeight.Bold, color = RoyalGold)
                          Text(v.description, fontSize = 12.sp, color = Color.Gray)
                     }
                 }
@@ -632,30 +646,208 @@ fun VulnerabilityAlertDialog(
 }
 
 @Composable
-fun UpdatesDialog(onDismiss: () -> Unit) {
+fun UpdatesDialog(
+    repository: ThreatBriefingRepository = remember { ThreatBriefingRepository() },
+    onDismiss: () -> Unit
+) {
+    var isLoading by remember { mutableStateOf(true) }
+    var briefings by remember { mutableStateOf<List<ThreatBriefingItem>>(emptyList()) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun loadData() {
+        isLoading = true
+        errorMessage = null
+        scope.launch {
+            repository.fetchLiveBriefings()
+                .onSuccess {
+                    briefings = it
+                    isLoading = false
+                }
+                .onFailure {
+                    errorMessage = it.localizedMessage ?: "Failed to connect to threat intelligence feed"
+                    isLoading = false
+                }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        loadData()
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Warning, null, tint = RoyalGold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Security, null, tint = RoyalGold, modifier = Modifier.size(24.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Threat Briefing", color = RoyalGold, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Threat Briefing", color = RoyalGold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("AlienVault OTX · Live Feed", color = CyberCyan, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                }
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = RoyalGold, strokeWidth = 2.dp)
+                }
             }
         },
         text = {
-            Column {
-                Text("🔴 Critical: New ransomware targeting Android devices", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("⚠️ High: Phishing campaign via SMS delivery scams", color = Color.White)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("🟡 Medium: Public WiFi vulnerabilities detected", color = Color.White)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Stay vigilant and keep your security up to date.", color = Color.Gray, fontSize = 12.sp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+            ) {
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = RoyalGold, modifier = Modifier.size(32.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                "Streaming intelligence pulses from AlienVault OTX...",
+                                color = Color.Gray,
+                                fontSize = 11.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    }
+                } else if (errorMessage != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(Icons.Default.Warning, null, tint = NeonRed, modifier = Modifier.size(32.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "Live intelligence feed unreachable",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            errorMessage ?: "Network error",
+                            color = Color.Gray,
+                            fontSize = 11.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = { loadData() },
+                            border = BorderStroke(1.dp, RoyalGold),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = RoyalGold)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Retry", fontSize = 11.sp)
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(briefings) { item ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF141A23)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, RoyalGold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            item.title,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (item.date.isNotEmpty()) {
+                                            Text(
+                                                item.date,
+                                                color = Color.Gray,
+                                                fontSize = 9.sp
+                                            )
+                                        }
+                                    }
+
+                                    if (item.tags.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            item.tags.take(3).forEach { tag ->
+                                                Surface(
+                                                    color = RoyalGold.copy(alpha = 0.15f),
+                                                    shape = RoundedCornerShape(4.dp)
+                                                ) {
+                                                    Text(
+                                                        tag.uppercase(),
+                                                        color = RoyalGold,
+                                                        fontSize = 8.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if (item.description.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            item.description,
+                                            color = Color.LightGray,
+                                            fontSize = 10.sp,
+                                            maxLines = 3,
+                                            lineHeight = 13.sp,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            "${item.indicatorsCount} Indicators (IoCs)",
+                                            color = CyberCyan,
+                                            fontSize = 9.sp
+                                        )
+                                        Text(
+                                            item.author,
+                                            color = Color.Gray,
+                                            fontSize = 9.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         containerColor = Color(0xFF1E1E1E),
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("ACKNOWLEDGE", color = RoyalGold, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onDismiss) {
+                Text("ACKNOWLEDGE", color = RoyalGold, fontWeight = FontWeight.Bold)
+            }
         }
     )
 }
@@ -836,6 +1028,7 @@ fun CyberMetricCard(title: String, value: String, accentColor: Color) {
 @Composable
 fun ArmedStatusIndicator(
     isArmed: Boolean,
+    isVpnConnected: Boolean = false,
     onToggle: () -> Unit
 ) {
     val color = if (isArmed) Color(0xFF00E676) else Color(0xFFFF3B30) // Green vs Red
@@ -913,9 +1106,9 @@ fun ArmedStatusIndicator(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    StatusDetailItem("Firewall", true)
-                    StatusDetailItem("AI Monitor", true)
-                    StatusDetailItem("VPN", true)
+                    StatusDetailItem("Firewall", isArmed)
+                    StatusDetailItem("AI Monitor", isArmed)
+                    StatusDetailItem("VPN", isVpnConnected)
                 }
             }
         }

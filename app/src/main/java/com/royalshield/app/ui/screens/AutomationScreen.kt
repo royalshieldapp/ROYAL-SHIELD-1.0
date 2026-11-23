@@ -1,5 +1,7 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
+import com.royalshield.app.ui.components.RoyalGoldButton
 import android.widget.Toast
 import android.Manifest
 import android.content.pm.PackageManager
@@ -668,7 +670,8 @@ fun CreateAutomationRuleDialog(
                     ) { Text("Cancel") }
 
                     val dialogContext = LocalContext.current
-                    Button(
+                    RoyalGoldButton(
+                        text = "Create",
                         onClick = {
                             if (name.isNotBlank()) {
                                 onConfirm(name.trim(), selectedTrigger, selectedAction)
@@ -677,11 +680,9 @@ fun CreateAutomationRuleDialog(
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = RoyalGold,
-                            contentColor = Color.Black
-                        )
-                    ) { Text("Create", fontWeight = FontWeight.Bold) }
+                        height = 44.dp,
+                        style = RoyalGoldButtonStyle.PILL
+                    )
                 }
             }
         }

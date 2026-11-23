@@ -112,7 +112,8 @@ fun BusinessScreen(onBack: () -> Unit, onAccessDashboard: () -> Unit = {}) {
         AnimatedContent(targetState = screenState) { state ->
             when (state) {
                 QuoteState.OVERVIEW -> BusinessOverviewContent(
-                    onRequestQuote = { screenState = QuoteState.FORM }
+                    onRequestQuote = { screenState = QuoteState.FORM },
+                    onAccessDashboard = onAccessDashboard
                 )
                 QuoteState.FORM -> BusinessQuoteForm(
                     formState = formState,
@@ -137,9 +138,7 @@ fun BusinessScreen(onBack: () -> Unit, onAccessDashboard: () -> Unit = {}) {
                                 if (success) {
                                     screenState = QuoteState.SUBMITTED
                                 } else {
-                                    Toast.makeText(context, "Request sent (Offline Mode)", Toast.LENGTH_SHORT).show()
-                                    // Normally we would show error, but for demo continuity if server is missing:
-                                    screenState = QuoteState.SUBMITTED 
+                                    Toast.makeText(context, "Unable to submit quote. Please check connection and try again.", Toast.LENGTH_LONG).show()
                                 }
                             }
                         }
@@ -158,7 +157,10 @@ fun BusinessScreen(onBack: () -> Unit, onAccessDashboard: () -> Unit = {}) {
 }
 
 @Composable
-fun BusinessOverviewContent(onRequestQuote: () -> Unit) {
+fun BusinessOverviewContent(
+    onRequestQuote: () -> Unit,
+    onAccessDashboard: () -> Unit = {}
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -196,6 +198,18 @@ fun BusinessOverviewContent(onRequestQuote: () -> Unit) {
                     onClick = onRequestQuote,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onAccessDashboard,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFC107)),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFC107))
+                ) {
+                    Icon(Icons.Default.Business, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Access Business Tools", fontWeight = FontWeight.Bold)
+                }
             }
         }
 

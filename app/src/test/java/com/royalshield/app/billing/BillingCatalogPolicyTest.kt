@@ -24,7 +24,9 @@ class BillingCatalogPolicyTest {
         )
 
         assertTrue(result is BillingCatalogState.Unavailable)
-        assertTrue((result as BillingCatalogState.Unavailable).message.contains("Google Play"))
+        val message = (result as BillingCatalogState.Unavailable).message
+        assertTrue(message.contains("Google Play"))
+        assertTrue(message.contains("internal testing"))
     }
 
     @Test

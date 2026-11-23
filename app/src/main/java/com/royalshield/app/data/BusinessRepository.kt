@@ -1,6 +1,7 @@
 package com.royalshield.app.data
 
 import com.google.gson.Gson
+import com.royalshield.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -16,12 +17,11 @@ data class QuoteRequest(
     val features: List<String> = emptyList()
 )
 
-class BusinessRepository {
-    private val client = OkHttpClient()
+class BusinessRepository(
+    private val client: OkHttpClient = OkHttpClient(),
+    private val baseUrl: String = "${BuildConfig.API_BASE_URL.trimEnd('/')}/api"
+) {
     private val gson = Gson()
-    
-    // Live Backend on Render
-    private val baseUrl = "https://server-beckend.onrender.com/api" 
 
     suspend fun submitQuote(request: QuoteRequest): Boolean {
         if (request.email.isBlank()) return false
@@ -42,10 +42,9 @@ class BusinessRepository {
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                // Fallback for demo purposes if server is not running, so the UI flow doesn't break
-                // In production, return false
-                true 
+                false
             }
         }
     }
 }
+

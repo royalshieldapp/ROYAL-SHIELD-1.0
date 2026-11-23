@@ -52,9 +52,7 @@ fun royalEliteBadgePresentation(mode: RoyalEliteBadgeMode): RoyalEliteBadgePrese
 }
 
 fun subscriptionEliteBadgeMode(isPremium: Boolean): RoyalEliteBadgeMode {
-    @Suppress("UNUSED_VARIABLE")
-    val localPremiumState = isPremium
-    return RoyalEliteBadgeMode.PROMOTIONAL
+    return if (isPremium) RoyalEliteBadgeMode.ACTIVE_VERIFIED else RoyalEliteBadgeMode.PROMOTIONAL
 }
 
 @Composable

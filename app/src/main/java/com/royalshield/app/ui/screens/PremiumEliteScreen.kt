@@ -1,5 +1,7 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
+import com.royalshield.app.ui.components.RoyalGoldButton
 import android.app.Activity
 import androidx.compose.animation.core.*
 import androidx.compose.animation.AnimatedVisibility
@@ -40,6 +42,8 @@ import com.royalshield.app.managers.BillingManager
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.ui.components.RoyalEliteBadge
 import com.royalshield.app.ui.components.RoyalEliteBadgeMode
+import com.royalshield.app.ui.components.royalEliteBadgePresentation
+import com.royalshield.app.ui.components.subscriptionEliteBadgeMode
 import androidx.compose.ui.graphics.luminance
 import com.royalshield.app.ui.viewmodels.PaywallUiState
 import com.royalshield.app.ui.viewmodels.PaywallViewModel
@@ -117,7 +121,7 @@ fun LegacyPremiumEliteScreen(
                             .border(1.dp, RoyalGold, RoundedCornerShape(8.dp))
                     ) {
                         Text(
-                            text = "🎁 10% QR Discount Applied!",
+                            text = "ðŸŽ 10% QR Discount Applied!",
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             color = RoyalGold,
                             fontWeight = FontWeight.Bold,
@@ -133,19 +137,27 @@ fun LegacyPremiumEliteScreen(
                     }
                     is PaywallUiState.Error -> {
                         Text("Error: ${state.message}", color = Color.Red, modifier = Modifier.padding(16.dp))
-                        Button(onClick = viewModel::retryLoading) { Text("Retry") }
+                        RoyalGoldButton(
+                            text = "Retry",
+                            onClick = viewModel::retryLoading,
+                            height = 42.dp,
+                            style = RoyalGoldButtonStyle.PILL
+                        )
                     }
                     is PaywallUiState.ProductsReady -> {
                         val starter = state.starter
                         val gold = state.gold
                         val ultimate = state.ultimate
 
+                        val isPremium = purchasedPack != null
+                        val badgeMode = subscriptionEliteBadgeMode(isPremium)
+                        val badgePresentation = royalEliteBadgePresentation(badgeMode)
                         RoyalEliteBadge(
-                            mode = RoyalEliteBadgeMode.PROMOTIONAL,
+                            mode = badgeMode,
                             modifier = Modifier.size(112.dp)
                         )
                         Text(
-                            text = "Preview of Royal Elite benefit",
+                            text = badgePresentation.statusText,
                             color = RoyalGold,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold

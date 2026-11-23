@@ -98,7 +98,18 @@ fun SecurityDashboard() {
     var threatsFound by remember { mutableIntStateOf(0) }
     val scanLogs = remember { mutableStateListOf<ScanLog>() }
 
-    var protectionStatus by remember { mutableStateOf("SAFE") }
+    val isArmed = PreferencesManager.isSystemArmed()
+    val infiniteTransition = rememberInfiniteTransition(label = "protection_pulse")
+    val greenPulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "greenPulseAlpha"
+    )
+    var protectionStatus by remember { mutableStateOf(if (isArmed) "SAFE" else "RISK") }
     var showApiKeyDialog by remember { mutableStateOf(false) }
 
     fun checkApiKey(): Boolean {
@@ -156,11 +167,17 @@ fun SecurityDashboard() {
             } else {
                 // SECURITY TOOLS UI
                 
-                // Status Card
+                // Status Card (Gold border & live pulsing indicator)
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(2.dp, if(protectionStatus == "SAFE") Color(0xFF00FF00) else NeonGoldTheme.danger, RoundedCornerShape(24.dp)),
+                        .border(
+                            BorderStroke(
+                                2.dp,
+                                if (isArmed) NeonGoldTheme.accent else NeonGoldTheme.danger
+                            ),
+                            RoundedCornerShape(24.dp)
+                        ),
                     colors = CardDefaults.cardColors(containerColor = NeonGoldTheme.surface),
                     shape = RoundedCornerShape(24.dp)
                 ) {
@@ -172,7 +189,7 @@ fun SecurityDashboard() {
                             modifier = Modifier
                                 .size(60.dp)
                                 .background(
-                                    if(protectionStatus == "SAFE") Color(0xFF00FF94).copy(alpha = 0.1f) else NeonGoldTheme.danger.copy(alpha = 0.1f), 
+                                    if (isArmed) Color(0xFF00FF94).copy(alpha = 0.12f + 0.15f * greenPulseAlpha) else NeonGoldTheme.danger.copy(alpha = 0.1f), 
                                     CircleShape
                                 ),
                             contentAlignment = Alignment.Center
@@ -180,23 +197,33 @@ fun SecurityDashboard() {
                             Icon(
                                 Icons.Default.Shield,
                                 contentDescription = null,
-                                tint = if(protectionStatus == "SAFE") Color(0xFF00FF94) else NeonGoldTheme.danger,
+                                tint = if (isArmed) Color(0xFF00FF94).copy(alpha = 0.7f + 0.3f * greenPulseAlpha) else NeonGoldTheme.danger,
                                 modifier = Modifier.size(32.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text("Protection Status", color = NeonGoldTheme.muted, fontSize = 12.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Protection Status", color = NeonGoldTheme.muted, fontSize = 12.sp)
+                                if (isArmed) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .background(Color(0xFF00FF94).copy(alpha = greenPulseAlpha), CircleShape)
+                                    )
+                                }
+                            }
                             Text(
                                 text = protectionStatus,
-                                color = if(protectionStatus == "SAFE") Color(0xFF00FF94) else NeonGoldTheme.danger,
-                                fontSize = 22.sp,
+                                color = if (isArmed) Color(0xFF00FF94) else NeonGoldTheme.danger,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Black
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Protecting: Apps • Files • Network",
-                                color = if(protectionStatus == "SAFE") Color(0xFF00FF94).copy(alpha = 0.7f) else NeonGoldTheme.danger.copy(alpha = 0.7f),
+                                text = if (isArmed) "Active Defenses: Apps • Files • Network" else "Protection Inactive • System Disarmed",
+                                color = if (isArmed) Color(0xFF00FF94).copy(alpha = 0.7f) else NeonGoldTheme.danger.copy(alpha = 0.7f),
                                 fontSize = 12.sp
                             )
                         }

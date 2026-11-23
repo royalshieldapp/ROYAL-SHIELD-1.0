@@ -74,7 +74,7 @@ fun PhishingDetectorScreen(onBack: () -> Unit) {
 
             // Header
             Text(
-                text = "SMS / Link Analysis",
+                text = "SMS, Link & Calendar Analysis",
                 style = MaterialTheme.typography.headlineSmall,
                 color = RoyalGold,
                 fontWeight = FontWeight.Bold
@@ -82,7 +82,7 @@ fun PhishingDetectorScreen(onBack: () -> Unit) {
             // Header Image
             Image(
                 painter = painterResource(id = R.drawable.bg_cyber_gold),
-                contentDescription = "SMS Phishing",
+                contentDescription = "Phishing Analysis",
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp)
@@ -94,7 +94,7 @@ fun PhishingDetectorScreen(onBack: () -> Unit) {
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                "Paste the suspicious message here:",
+                "Paste the suspicious SMS, calendar invite, or URL here:",
                 color = Color.Gray,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(bottom = 16.dp)
@@ -117,7 +117,7 @@ fun PhishingDetectorScreen(onBack: () -> Unit) {
                     unfocusedTextColor = Color.White,
                     cursorColor = CyberCyan
                 ),
-                placeholder = { Text("Ej: 'Tu cuenta ha sido bloqueada. Entra en http://bit.ly...'", color = Color.Gray) },
+                placeholder = { Text("e.g., 'Account alert: http://bit.ly...', calendar invite notes or SMS", color = Color.Gray) },
                 keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done)
             )
 

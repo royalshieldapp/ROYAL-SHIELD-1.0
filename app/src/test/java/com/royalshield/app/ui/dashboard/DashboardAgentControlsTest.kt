@@ -9,19 +9,17 @@ import org.junit.Test
 class DashboardAgentControlsTest {
 
     @Test
-    fun armedControlRequiresConfirmationBeforeDisarming() {
+    fun armedStateDisplaysArmedLabel() {
         val presentation = dashboardAgentControlPresentation(armed = true)
 
         assertEquals("SYSTEM ARMED", presentation.label)
-        assertTrue(presentation.requiresConfirmation)
     }
 
     @Test
-    fun disarmedControlCanArmDirectly() {
+    fun disarmedStateDisplaysDisarmedLabel() {
         val presentation = dashboardAgentControlPresentation(armed = false)
 
         assertEquals("SYSTEM DISARMED", presentation.label)
-        assertFalse(presentation.requiresConfirmation)
     }
 
     @Test
@@ -30,19 +28,27 @@ class DashboardAgentControlsTest {
 
         assertTrue(source.contains("DashboardAgentCenter("))
         assertTrue(source.contains("onVoiceClick = { showVoiceAssistant = true }"))
-        assertTrue(source.contains("onChatClick = { showTextAssistant = true }"))
+        val emergencyControls = source.substringAfter("// EMERGENCY SOS BUTTON").substringBefore("if (showTextAssistant)")
+        assertTrue(emergencyControls.contains("contentDescription = \"Text Assistant\""))
+        assertTrue(emergencyControls.contains("contentDescription = \"Voice Assistant\""))
+        assertTrue(emergencyControls.contains("onClick = { showTextAssistant = true }"))
+        assertTrue(emergencyControls.contains("onClick = { showVoiceAssistant = true }"))
+        assertTrue(emergencyControls.contains("onClick = onNavigateToSOS"))
+        assertFalse(source.contains("onChatClick = { showTextAssistant = true }"))
         assertFalse(source.contains("Floating Chat Button"))
         assertFalse(source.contains("Floating Mic Button"))
     }
 
     @Test
-    fun agentCenterExposesTheRealSecuritySetupQuestions() {
+    fun agentCenterKeepsOnlyDisplayOnlyStatusAndOrbVoiceAction() {
         val controls = File("src/main/java/com/royalshield/app/ui/dashboard/DashboardAgentControls.kt").readText()
-        val navigation = File("src/main/java/com/royalshield/app/ui/navigation/Navigation.kt").readText()
-
-        assertTrue(controls.contains("onSetupClick"))
-        assertTrue(controls.contains("SECURITY SETUP"))
-        assertTrue(navigation.contains("composable(\"security_agent_setup\")"))
-        assertTrue(navigation.contains("reviewExisting = true"))
+        assertTrue(controls.contains("text = presentation.label"))
+        assertTrue(controls.contains("onClick = onVoiceClick"))
+        assertFalse(controls.contains("onSetArmed"))
+        assertFalse(controls.contains("onChatClick"))
+        assertFalse(controls.contains("onSetupClick"))
+        assertFalse(controls.contains("SECURITY SETUP"))
+        assertFalse(controls.contains("confirmDisarm"))
+        assertFalse(controls.contains("clickable"))
     }
 }

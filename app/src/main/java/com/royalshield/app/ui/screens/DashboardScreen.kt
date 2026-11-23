@@ -620,14 +620,7 @@ fun DashboardScreen(
 
                     DashboardAgentCenter(
                         armed = isArmed,
-                        onSetArmed = { targetState ->
-                            PreferencesManager.setSystemArmed(targetState, context)
-                            isArmed = targetState
-                            lockIconRes = if (targetState) RoyalIcons.LockGreenLarge else RoyalIcons.LockRedLarge
-                        },
                         onVoiceClick = { showVoiceAssistant = true },
-                        onChatClick = { showTextAssistant = true },
-                        onSetupClick = onReviewSecuritySetup,
                         modifier = Modifier.fillMaxSize().padding(18.dp),
                     )
 
@@ -671,46 +664,79 @@ fun DashboardScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // EMERGENCY SOS BUTTON â€” Compact Transparent Red Pill
+                // EMERGENCY SOS BUTTON — Compact Transparent Red Pill
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Emergency Alert Button (compact pill)
-                    Button(
-                        onClick = onNavigateToSOS,
-                        modifier = Modifier
-                            .width(280.dp)
-                            .height(52.dp)
-                            .graphicsLayer {
-                                scaleX = pulseScale
-                                scaleY = pulseScale
-                            },
-                        shape = RoundedCornerShape(26.dp), // pill shape
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0x66FF0000) // transparent red
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            2.dp, // Increased thickness for visibility
-                            Color.Red.copy(alpha = pulseAlpha)
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_gold_shield),
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        // Emergency Alert Button (compact pill)
+                        Button(
+                            onClick = onNavigateToSOS,
+                            modifier = Modifier
+                                .width(280.dp)
+                                .height(52.dp)
+                                .graphicsLayer {
+                                    scaleX = pulseScale
+                                    scaleY = pulseScale
+                                },
+                            shape = RoundedCornerShape(26.dp), // pill shape
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0x66FF0000) // transparent red
+                            ),
+                            border = androidx.compose.foundation.BorderStroke(
+                                2.dp, // Increased thickness for visibility
+                                Color.Red.copy(alpha = pulseAlpha)
+                            )
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_gold_shield),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Send Emergency Alert",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Send Emergency Alert",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        IconButton(
+                            onClick = { showTextAssistant = true },
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF11131A))
+                                .border(1.dp, RoyalGold, CircleShape)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Chat,
+                                contentDescription = "Text Assistant",
+                                tint = RoyalGold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        IconButton(
+                            onClick = { showVoiceAssistant = true },
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(RoyalGold)
+                        ) {
+                            Icon(
+                                Icons.Default.Mic,
+                                contentDescription = "Voice Assistant",
+                                tint = Color.Black
+                            )
+                        }
                     }
-
                 }
 
                 if (showTextAssistant) {

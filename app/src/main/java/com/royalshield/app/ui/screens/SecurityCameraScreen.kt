@@ -1,5 +1,7 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
+import com.royalshield.app.ui.components.RoyalGoldButton
 import android.Manifest
 import android.content.pm.PackageManager
 import android.util.Log
@@ -167,23 +169,23 @@ fun SecurityCameraScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Camera permissions are required.", color = Color.Gray)
                             Spacer(modifier = Modifier.height(12.dp))
-                            Button(
+                            RoyalGoldButton(
+                                text = "Grant Permission",
                                 onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                                colors = ButtonDefaults.buttonColors(containerColor = GoldColor)
-                            ) {
-                                Text("Grant Permission", color = Color.Black)
-                            }
+                                height = 44.dp,
+                                style = RoyalGoldButtonStyle.PILL
+                            )
                         }
                     } else if (!state.isStreaming) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Camera paused.", color = Color.Gray)
                             Spacer(modifier = Modifier.height(12.dp))
-                            Button(
+                            RoyalGoldButton(
+                                text = "Activate Camera",
                                 onClick = { viewModel.toggleStreaming() },
-                                colors = ButtonDefaults.buttonColors(containerColor = GoldColor)
-                            ) {
-                                Text("Activate Camera", color = Color.Black)
-                            }
+                                height = 44.dp,
+                                style = RoyalGoldButtonStyle.PILL
+                            )
                         }
                     } else {
                         AndroidView(

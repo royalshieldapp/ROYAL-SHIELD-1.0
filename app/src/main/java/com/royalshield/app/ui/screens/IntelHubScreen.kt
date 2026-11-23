@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.BorderStroke
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.features.intel.models.*
 import com.royalshield.app.features.intel.viewmodels.IntelHubUiState
@@ -134,17 +136,13 @@ fun ExposureList(monitors: List<Monitor>, onAdd: (String, String) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
     
     Column {
-        Button(
+        RoyalGoldButton(
+            text = "MONITOR EMAIL / DOMAIN",
             onClick = { showDialog = true },
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = RoyalGold.copy(alpha = 0.1f)),
-            border = androidx.compose.foundation.BorderStroke(1.dp, RoyalGold),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(Icons.Default.Add, null, tint = RoyalGold, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("MONITOR EMAIL / DOMAIN", color = RoyalGold, fontWeight = FontWeight.Bold)
-        }
+            height = 48.dp,
+            style = RoyalGoldButtonStyle.SQUARE
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -179,7 +177,13 @@ fun ExposureList(monitors: List<Monitor>, onAdd: (String, String) -> Unit) {
             title = { Text("NEW MONITOR", color = Color.White) },
             text = { OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text("Email or Domain") }) },
             confirmButton = {
-                Button(onClick = { onAdd(value, "EMAIL"); showDialog = false }) { Text("MONITOR") }
+                RoyalGoldButton(
+                    text = "MONITOR",
+                    onClick = { onAdd(value, "EMAIL"); showDialog = false },
+                    modifier = Modifier.width(130.dp),
+                    height = 42.dp,
+                    style = RoyalGoldButtonStyle.PILL
+                )
             }
         )
     }

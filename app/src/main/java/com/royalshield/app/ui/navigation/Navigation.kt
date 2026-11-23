@@ -22,7 +22,8 @@ fun RoyalShieldNavGraph(
     navController: NavHostController,
     billingManager: com.royalshield.app.managers.BillingManager,
     showAds: Boolean,
-    onTriggerSOS: () -> Unit
+    onTriggerSOS: () -> Unit,
+    onSignedOut: () -> Unit = {}
 ) {
     val featureAvailabilityViewModel: FeatureAvailabilityViewModel = viewModel()
     val featureAvailability by featureAvailabilityViewModel.availability.collectAsState()
@@ -92,17 +93,11 @@ fun RoyalShieldNavGraph(
 
 
         composable(BottomNavItem.Automation.route) {
-            FeatureAvailabilityGate(
-                moduleName = "Automations",
-                state = featureAvailability.automations,
+            AutomationScreen(
+                availability = featureAvailability.automations,
                 onBack = { navController.popBackStack() },
-                onRetry = featureAvailabilityViewModel::refresh,
-            ) {
-                AutomationScreen(
-                    onBack = { navController.popBackStack() },
-                    onBusinessClick = { navController.navigate("business") }
-                )
-            }
+                onBusinessClick = { navController.navigate("business") },
+            )
         }
 
         composable(BottomNavItem.Settings.route) {
@@ -121,11 +116,7 @@ fun RoyalShieldNavGraph(
             ProfileScreen(
                 onBack = { navController.popBackStack() },
                 onOpenSettings = { navController.navigate(BottomNavItem.Settings.route) },
-                onSignedOut = {
-                    navController.navigate(BottomNavItem.Home.route) {
-                        popUpTo(BottomNavItem.Home.route) { inclusive = true }
-                    }
-                }
+                onSignedOut = onSignedOut
             )
         }
 
@@ -240,7 +231,8 @@ fun RoyalShieldNavGraph(
             VpnScreen(
                 onBack = { navController.popBackStack() },
                 billingManager = billingManager,
-                onNavigateToPremium = { navController.navigate("subscription") }
+                onNavigateToPremium = { navController.navigate("subscription") },
+                onNavigateToSettings = { navController.navigate(BottomNavItem.Settings.route) }
             )
         }
 

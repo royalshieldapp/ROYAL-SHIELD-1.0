@@ -17,7 +17,7 @@ import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,11 +28,27 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import com.royalshield.app.data.db.AppDatabase
 import com.royalshield.app.data.db.AutomationRule
+import com.royalshield.app.data.db.TriggerType
+import com.royalshield.app.data.db.ActionType
 
 @Composable
 fun AutomationLawsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val db = remember { AppDatabase.getDatabase(context) }
+    var rules by remember { mutableStateOf<List<AutomationRule>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        db.automationDao().getAllRules().collect {
+            rules = it
+        }
+    }
+
+    val totalLaws = rules.size
+    val activeLaws = rules.count { it.isEnabled }
     
     Box(
         modifier = Modifier
@@ -95,11 +111,11 @@ fun AutomationLawsScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("0", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E3A8A))
+                            Text(totalLaws.toString(), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E3A8A))
                             Text("Total Laws", fontSize = 12.sp, color = Color.Gray)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("0", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF43A047))
+                            Text(activeLaws.toString(), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF43A047))
                             Text("Active", fontSize = 12.sp, color = Color.Gray)
                         }
                     }
@@ -126,7 +142,21 @@ fun AutomationLawsScreen(onBack: () -> Unit) {
                         title = "Automatic Night Mode",
                         description = "Activate night protection from 10 PM to 6 AM",
                         color = Color(0xFFFFB74D),
-                        onClick = { Toast.makeText(context, "Creating Rule...", Toast.LENGTH_SHORT).show() }
+                        onClick = {
+                            scope.launch {
+                                db.automationDao().insertRule(
+                                    AutomationRule(
+                                        name = "Automatic Night Mode",
+                                        isEnabled = true,
+                                        triggerType = TriggerType.TIME_SCHEDULE,
+                                        actionType = ActionType.ACTIVATE_ALARM,
+                                        triggerParams = "22:00",
+                                        actionParams = "ENABLE"
+                                    )
+                                )
+                                Toast.makeText(context, "Rule added: Automatic Night Mode", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     )
                 }
                 item {
@@ -135,7 +165,21 @@ fun AutomationLawsScreen(onBack: () -> Unit) {
                         title = "Turn off alarm when arriving home",
                         description = "Deactivates the alarm when you arrive at your home location",
                         color = Color(0xFFE57373),
-                        onClick = { Toast.makeText(context, "Creating Rule...", Toast.LENGTH_SHORT).show() }
+                        onClick = {
+                            scope.launch {
+                                db.automationDao().insertRule(
+                                    AutomationRule(
+                                        name = "Safe Home Disarm",
+                                        isEnabled = true,
+                                        triggerType = TriggerType.LOCATION_ENTER,
+                                        actionType = ActionType.ACTIVATE_ALARM,
+                                        triggerParams = "Home",
+                                        actionParams = "OFF"
+                                    )
+                                )
+                                Toast.makeText(context, "Rule added: Safe Home Disarm", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     )
                 }
                 item {
@@ -144,7 +188,21 @@ fun AutomationLawsScreen(onBack: () -> Unit) {
                         title = "Low Battery Protocol",
                         description = "Automatically sends location when battery < 15%",
                         color = Color(0xFF81C784),
-                        onClick = { Toast.makeText(context, "Creating Rule...", Toast.LENGTH_SHORT).show() }
+                        onClick = {
+                            scope.launch {
+                                db.automationDao().insertRule(
+                                    AutomationRule(
+                                        name = "Low Battery Protocol",
+                                        isEnabled = true,
+                                        triggerType = TriggerType.BATTERY_LOW,
+                                        actionType = ActionType.SEND_SOS,
+                                        triggerParams = "15",
+                                        actionParams = "EMERGENCY_CONTACTS"
+                                    )
+                                )
+                                Toast.makeText(context, "Rule added: Low Battery Protocol", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     )
                 }
 

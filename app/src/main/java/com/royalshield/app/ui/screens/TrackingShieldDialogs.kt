@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -72,12 +74,13 @@ fun PairingDialog(
                     color = Color.LightGray
                 )
                 Spacer(Modifier.height(24.dp))
-                Button(
+                RoyalGoldButton(
+                    text = "Close",
                     onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-                ) {
-                    Text("Close", color = Color.Black)
-                }
+                    modifier = Modifier.width(120.dp),
+                    height = 42.dp,
+                    style = RoyalGoldButtonStyle.PILL
+                )
             }
         }
     }
@@ -178,12 +181,13 @@ fun AddZoneDialog(
                     TextButton(onClick = onCancel) {
                         Text("Cancel", color = Color.Gray)
                     }
-                    Button(
+                    RoyalGoldButton(
+                        text = "Create Zone",
                         onClick = onConfirm,
-                        colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-                    ) {
-                        Text("Create Zone", color = Color.Black, fontWeight = FontWeight.Bold)
-                    }
+                        modifier = Modifier.width(140.dp),
+                        height = 42.dp,
+                        style = RoyalGoldButtonStyle.PILL
+                    )
                 }
             }
         }

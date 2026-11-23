@@ -1,5 +1,7 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
+import com.royalshield.app.ui.components.RoyalGoldButton
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.*
@@ -367,46 +369,16 @@ private fun CreateInviteButton(
          data.referral.monthlyInviteCount < ReferralLimits.MAX_INVITES_PER_MONTH)
     } ?: false
 
-    Button(
+    RoyalGoldButton(
+        text = if (isCreating) "CREATING INVITE..." else if (canCreate) "CREATE NEW INVITE" else "LIMIT REACHED",
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp),
         enabled = canCreate && !isCreating,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFFFFD700),
-            contentColor = Color.Black,
-            disabledContainerColor = Color(0xFF3A3A3A),
-            disabledContentColor = Color(0xFF64748B)
-        ),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        if (isCreating) {
-            CircularProgressIndicator(
-                color = Color.Black,
-                modifier = Modifier.size(24.dp),
-                strokeWidth = 2.dp
-            )
-        } else {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (canCreate) "CREATE NEW INVITE" else "LIMIT REACHED",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp
-                )
-            }
-        }
-    }
+        isLoading = isCreating,
+        style = RoyalGoldButtonStyle.PILL
+    )
 }
 
 @Composable
@@ -487,22 +459,13 @@ private fun InviteCard(invite: Invite, onShare: () -> Unit, onShowQr: () -> Unit
                         Text("SHARE", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
 
-                    Button(
+                    RoyalGoldButton(
+                        text = "QR CODE",
                         onClick = onShowQr,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFFD700)
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.QrCode,
-                            contentDescription = null,
-                            tint = Color.Black,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("QR CODE", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
+                        height = 42.dp,
+                        style = RoyalGoldButtonStyle.PILL
+                    )
                 }
             }
         }

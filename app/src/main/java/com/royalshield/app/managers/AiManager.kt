@@ -25,6 +25,9 @@ import kotlinx.coroutines.flow.*
  * 2. OpenAI API (paid fallback)
  * 3. Simulation mode (offline fallback)
  */
+internal fun unavailableAiResult() =
+    "AI security analysis is unavailable. No device assessment was performed."
+
 class AiManager {
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -155,12 +158,8 @@ class AiManager {
         client.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 Log.e("AiManager", "Backend AI Request Failed", e)
-                scope.launch { _prompts.emit("!!! SERVER_FAIL: Falling back to Local Neural Engine.") }
-                if (type.startsWith("AI Script Lab")) {
-                    handler.post { onResult(generateMockScript(type)) }
-                } else {
-                    simulateThreatAnalysis(type, onResult)
-                }
+                scope.launch { _prompts.emit("!!! SERVER_FAIL: Backend AI service unavailable.") }
+                handler.post { onResult(unavailableAiResult()) }
             }
 
             override fun onResponse(call: Call, response: Response) {
@@ -181,23 +180,10 @@ class AiManager {
                     }
                 } else {
                     scope.launch { _prompts.emit("!!! SERVER_ERROR: ${response.code}") }
-                    if (type.startsWith("AI Script Lab")) {
-                        handler.post { onResult(generateMockScript(type)) }
-                    } else {
-                        simulateThreatAnalysis(type, onResult)
-                    }
+                    handler.post { onResult(unavailableAiResult()) }
                 }
             }
         })
-    }
-
-    private fun generateMockScript(prompt: String): String {
-        val p = prompt.lowercase()
-        return when {
-            p.contains("python") -> "import os\n\nprint(\"Simulated Python Script\")\n# Educational purpose only"
-            p.contains("bash") -> "#!/bin/bash\necho \"Simulated Bash Script\"\n# Educational purpose only"
-            else -> "def main():\n    print(\"AI Script Generation successful\")\n\nif __name__ == \"__main__\":\n    main()"
-        }
     }
 
     /**
@@ -210,89 +196,6 @@ class AiManager {
             "Log Analyzer" -> "Analyze typical Android system logs for the past 24 hours. Check for unauthorized access attempts. Summarize findings."
             "Skill Optimizer" -> "Provide AI-driven tips to master cybersecurity skills. Focus on practical defense techniques for advanced users."
             else -> "Provide a security summary for module: $type"
-        }
-    }
-
-    /**
-     * Simulation Mode (FREE, OFFLINE)
-     * Used when no API keys are configured
-     */
-    private fun simulateThreatAnalysis(type: String, onResult: (String) -> Unit) {
-        executor.execute {
-            // Simulate processing time for "realism"
-            Thread.sleep(1500)
-
-            val parsedEvents = (3000..5000).random()
-            val scannedFiles = (15000..20000).random()
-            val threats = 0
-
-            val response = when (type) {
-                "Threat Intelligence" -> """
-                    **System Integrity Verified**
-                    
-                    • **Scan Scope:** Full System & External Storage
-                    • **Files Analyzed:** $scannedFiles
-                    • **Signatures Checked:** 12,405
-                    • **Active Threats:** $threats
-                    • **System Status:** SECURE
-                    
-                    No anomalies detected in the kernel or user space. Real-time protection is active.
-                """.trimIndent()
-                
-                "Emergency Assistant" -> """
-                    **Emergency Protocol: ACTIVE**
-                    
-                    • **Voice Analysis:** Normal (No stress patterns detected)
-                    • **Ambient Decibels:** 42dB (Quiet Environment)
-                    • **Location Status:** SAFE ZONE (Home Network)
-                    
-                    Monitoring sensors for sudden changes. Say "Help" to trigger SOS.
-                """.trimIndent()
-                
-                "Log Analyzer" -> """
-                    **System Log Audit Complete**
-                    
-                    • **Time Frame:** Last 24 Hours
-                    • **Events Parsed:** $parsedEvents
-                    • **Auth Attempts:** SUCCESS (All verified)
-                    • **Root Access:** DENIED/NONE
-                    
-                    System logs are clean. No unauthorized entry points found.
-                """.trimIndent()
-
-                "Skill Optimizer" -> """
-                    **AI SKILL OPTIMIZATION REPORT**
-                    
-                    • **Level:** INTERMEDIATE (Gold Tier)
-                    • **Focus:** Social Engineering Defense
-                    • **Next Skill:** Encrypted Communication Mastering
-                    
-                    **Expert Recommendations:**
-                    1. Use Hardware Security Keys (Yubikey) for MFA.
-                    2. Implement strict firewall rules for unknown background processes.
-                    3. Regularly audit app permissions via Privacy Advisor.
-                """.trimIndent()
-                
-                else -> {
-                    if (type.startsWith("Voice Command:")) {
-                        val command = type.removePrefix("Voice Command:").trim().lowercase()
-                        when {
-                            command.contains("scan") -> "Initiating full malware scan. Please wait while I secure your filesystem."
-                            command.contains("vpn") -> "Establishing secure tunnel to Royal VPN node. Connection is protected."
-                            command.contains("sos") -> "SOS emergency protocol loaded. Ready to broadcast panic alerts."
-                            command.contains("map") -> "Live cyber threat map is open. Visualizing current globally active attacks."
-                            command.contains("settings") -> "Opening settings panel for system optimization."
-                            else -> "I have processed your command: $command. Executing actions now."
-                        }
-                    } else {
-                        "Module $type initialized and running. System is stable."
-                    }
-                }
-            }
-
-            handler.post {
-                onResult(response)
-            }
         }
     }
 }

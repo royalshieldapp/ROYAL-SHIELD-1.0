@@ -20,12 +20,14 @@ object BillingCatalogPolicy {
         if (!isBillingReady) return BillingCatalogState.WaitingForPlay
 
         val missingProducts = requiredProductIds - returnedProductIds
-        return if (missingProducts.isEmpty()) {
-            BillingCatalogState.Ready
-        } else {
-            BillingCatalogState.Unavailable(
+        return when {
+            missingProducts.isEmpty() -> BillingCatalogState.Ready
+            returnedProductIds.isEmpty() -> BillingCatalogState.Unavailable(
+                "Google Play did not return any active plans. Ensure your Google account is enrolled as an authorized tester in Google Play Console internal testing track."
+            )
+            else -> BillingCatalogState.Unavailable(
                 "Google Play did not return the required plans: " +
-                    missingProducts.sorted().joinToString(),
+                    missingProducts.sorted().joinToString()
             )
         }
     }

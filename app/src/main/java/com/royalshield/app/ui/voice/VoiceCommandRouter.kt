@@ -28,8 +28,8 @@ object VoiceCommandRouter {
             containsAny(normalized, "vpn", "red privada virtual") -> VoiceDestination.VPN
             containsAny(normalized, "sos", "emergencia", "auxilio", "necesito ayuda") -> VoiceDestination.SOS
             containsAny(normalized, "chatbot", "chat con ia", "asistente de ia", "ai chat") -> VoiceDestination.AI_CHAT
-            containsAny(normalized, "scan", "escanear", "malware", "analizar archivos") -> VoiceDestination.FILE_SCAN
-            containsAny(normalized, "mapa", "map", "amenazas") -> VoiceDestination.MAP
+            containsAny(normalized, "scan", "escanear", "analizar archivos") -> VoiceDestination.FILE_SCAN
+            containsAny(normalized, "mapa", "map", "mapa de amenazas") -> VoiceDestination.MAP
             containsAny(normalized, "ajustes", "configuracion", "settings") -> VoiceDestination.SETTINGS
             containsAny(normalized, "automatizacion", "automation", "domotica") -> VoiceDestination.AUTOMATION
             else -> VoiceDestination.UNKNOWN

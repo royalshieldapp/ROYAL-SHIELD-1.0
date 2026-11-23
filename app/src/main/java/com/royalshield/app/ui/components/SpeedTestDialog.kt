@@ -174,13 +174,13 @@ fun SpeedTestDialog(onDismiss: () -> Unit) {
                 }
 
                 if (stage == TestStage.FINISHED || stage == TestStage.ERROR) {
-                    Button(
+                    RoyalGoldButton(
+                        text = "DONE",
                         onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(containerColor = RoyalGold),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("DONE", color = Color.Black, fontWeight = FontWeight.Bold)
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 48.dp,
+                        style = RoyalGoldButtonStyle.PILL
+                    )
                 } else {
                     LinearProgressIndicator(
                         progress = { progress },

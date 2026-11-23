@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.royalshield.app.MalwareScanner
 import com.royalshield.app.R
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.util.toProStrings
 import kotlinx.coroutines.Dispatchers
@@ -237,13 +239,13 @@ fun ScanResultsScreen(onBackPressed: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Button(
-                                    onClick = { isLoading = true }, // Mock Rescan
+                                RoyalGoldButton(
+                                    text = "RE-SCAN",
+                                    onClick = { isLoading = true },
                                     modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-                                ) {
-                                    Text("RE-SCAN", color = Color.Black, fontWeight = FontWeight.Bold)
-                                }
+                                    height = 44.dp,
+                                    style = RoyalGoldButtonStyle.PILL
+                                )
                                 Button(
                                     onClick = { /* Share */ },
                                     modifier = Modifier.weight(1f),

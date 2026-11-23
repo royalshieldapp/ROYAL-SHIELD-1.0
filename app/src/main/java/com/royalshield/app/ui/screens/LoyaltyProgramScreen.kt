@@ -1,5 +1,7 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
+import com.royalshield.app.ui.components.RoyalGoldButton
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -472,13 +474,12 @@ fun ReferralCard(gold: Color, background: Color) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(vertical = 8.dp)
             )
-            Button(
+            RoyalGoldButton(
+                text = "Share invite link",
                 onClick = { /* Share logic */ },
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Black),
-                shape = RoundedCornerShape(50)
-            ) {
-                Text("Share invite link", color = gold)
-            }
+                height = 42.dp,
+                style = RoyalGoldButtonStyle.PILL
+            )
         }
     }
 }

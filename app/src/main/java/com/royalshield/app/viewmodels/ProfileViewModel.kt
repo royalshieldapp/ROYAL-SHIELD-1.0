@@ -42,7 +42,7 @@ class ProfileViewModel(
                 }
                 .onFailure {
                     _uiState.update {
-                        it.copy(isLoading = false, errorMessage = "No se pudo cargar el perfil")
+                        it.copy(isLoading = false, errorMessage = "Unable to load profile")
                     }
                 }
         }
@@ -64,11 +64,11 @@ class ProfileViewModel(
             _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
             runCatching { repository.saveProfile(profile) }
                 .onSuccess {
-                    _uiState.update { it.copy(isSaving = false, successMessage = "Perfil guardado") }
+                    _uiState.update { it.copy(isSaving = false, successMessage = "Profile saved") }
                 }
                 .onFailure {
                     _uiState.update {
-                        it.copy(isSaving = false, errorMessage = "No se pudo guardar el perfil")
+                        it.copy(isSaving = false, errorMessage = "Unable to save profile")
                     }
                 }
         }
@@ -82,12 +82,12 @@ class ProfileViewModel(
 
     private fun validate(profile: UserProfile): String? {
         if (profile.displayName.trim().length !in 2..60) {
-            return "El nombre debe tener entre 2 y 60 caracteres"
+            return "Name must be between 2 and 60 characters"
         }
-        if (!isValidPhone(profile.phone)) return "El teléfono no tiene un formato válido"
-        if (!isValidPhone(profile.emergencyPhone)) return "El teléfono de emergencia no es válido"
+        if (!isValidPhone(profile.phone)) return "Phone number format is invalid"
+        if (!isValidPhone(profile.emergencyPhone)) return "Emergency phone number is invalid"
         if (profile.city.length > 80 || profile.country.length > 80) {
-            return "Ciudad y país deben tener menos de 80 caracteres"
+            return "City and country must be under 80 characters"
         }
         return null
     }

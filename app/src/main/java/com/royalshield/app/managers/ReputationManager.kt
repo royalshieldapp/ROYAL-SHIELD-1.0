@@ -30,7 +30,7 @@ data class ReputationResult(
 )
 
 enum class ReputationStatus {
-    SAFE, CAUTION, SPAM, MALICIOUS
+    SAFE, CAUTION, SPAM, MALICIOUS, UNAVAILABLE
 }
 
 /**
@@ -61,9 +61,11 @@ private data class PhoneCheckApiResponse(
 object ReputationManager {
 
     // Royal Shield Backend URL
-    private const val BASE_URL = "https://server-beckend.onrender.com/api"
+    @Volatile
+    var baseUrl: String = "https://server-beckend.onrender.com/api"
 
-    private val client = OkHttpClient.Builder()
+    @Volatile
+    var client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
@@ -73,16 +75,15 @@ object ReputationManager {
 
     /**
      * Checks a phone number against the Royal Shield backend.
-     * Falls back to local mock logic if the backend is unavailable.
+     * Returns UNAVAILABLE if the backend is unreachable or not configured.
+     * Never returns simulated/mocked phone reputations.
      */
     suspend fun checkPhoneNumber(number: String): ReputationResult {
         return withContext(Dispatchers.IO) {
             try {
                 checkViaBackend(number)
             } catch (e: Exception) {
-                e.printStackTrace()
-                // Fallback to local mock if backend is unavailable
-                checkLocalFallback(number)
+                unavailableResult(number, e.message ?: "Service unreachable")
             }
         }
     }
@@ -92,7 +93,7 @@ object ReputationManager {
      */
     private fun checkViaBackend(number: String): ReputationResult {
         val encodedNumber = java.net.URLEncoder.encode(number, "UTF-8")
-        val url = "$BASE_URL/phone/check?number=$encodedNumber"
+        val url = "$baseUrl/phone/check?number=$encodedNumber"
 
         val request = Request.Builder()
             .url(url)
@@ -102,22 +103,22 @@ object ReputationManager {
 
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw Exception("Backend returned ${response.code}")
+                return unavailableResult(number, "Backend returned HTTP ${response.code}")
             }
 
             val body = response.body?.string()
-                ?: throw Exception("Empty response body")
+                ?: return unavailableResult(number, "Empty response body")
 
             val apiResponse = gson.fromJson(body, PhoneCheckApiResponse::class.java)
 
             if (apiResponse.error != null) {
-                throw Exception("Backend error: ${apiResponse.error}")
+                return unavailableResult(number, "Backend error: ${apiResponse.error}")
             }
 
             val status = try {
                 ReputationStatus.valueOf(apiResponse.status.uppercase())
             } catch (_: Exception) {
-                ReputationStatus.SAFE
+                ReputationStatus.UNAVAILABLE
             }
 
             return ReputationResult(
@@ -143,81 +144,21 @@ object ReputationManager {
     }
 
     /**
-     * Local mock fallback when backend is not available.
-     * Provides realistic-looking data for demonstration.
+     * Honest unavailable result when backend or intelligence provider is not accessible.
      */
-    private suspend fun checkLocalFallback(number: String): ReputationResult {
-        delay(800) // Simulate processing
-
-        return when {
-            number.endsWith("666") -> ReputationResult(
-                number = number,
-                score = 10,
-                status = ReputationStatus.MALICIOUS,
-                carrier = "VoIP Provider",
-                country = "Unknown",
-                tags = listOf("Scam", "IRS Impersonation", "Spoofed Number"),
-                valid = true,
-                lineType = "voip",
-                riskLevel = "CRITICAL",
-                reportCount = 347,
-                lastReported = "2025-12-01T14:30:00Z",
-                location = "Unknown",
-                countryCode = "US",
-                countryPrefix = "+1",
-                source = "local"
-            )
-            number.endsWith("000") -> ReputationResult(
-                number = number,
-                score = 35,
-                status = ReputationStatus.SPAM,
-                carrier = "T-Mobile",
-                country = "United States",
-                tags = listOf("Telemarketing", "Robocall", "Automated"),
-                valid = true,
-                lineType = "mobile",
-                riskLevel = "HIGH",
-                reportCount = 89,
-                lastReported = "2025-11-28T09:15:00Z",
-                location = "Dallas, TX",
-                countryCode = "US",
-                countryPrefix = "+1",
-                source = "local"
-            )
-            number.startsWith("+1800") -> ReputationResult(
-                number = number,
-                score = 90,
-                status = ReputationStatus.SAFE,
-                carrier = "Business Line",
-                country = "United States",
-                tags = listOf("Verified Business", "Customer Service"),
-                valid = true,
-                lineType = "toll_free",
-                riskLevel = "LOW",
-                reportCount = 0,
-                lastReported = null,
-                location = "Nationwide",
-                countryCode = "US",
-                countryPrefix = "+1",
-                source = "local"
-            )
-            else -> ReputationResult(
-                number = number,
-                score = 92,
-                status = ReputationStatus.SAFE,
-                carrier = "Verizon Wireless",
-                country = "United States",
-                tags = listOf("Personal Mobile", "No Reports"),
-                valid = true,
-                lineType = "mobile",
-                riskLevel = "LOW",
-                reportCount = 0,
-                lastReported = null,
-                location = "New York, NY",
-                countryCode = "US",
-                countryPrefix = "+1",
-                source = "local"
-            )
-        }
+    fun unavailableResult(number: String, reason: String = "Service unavailable"): ReputationResult {
+        return ReputationResult(
+            number = number,
+            score = 0,
+            status = ReputationStatus.UNAVAILABLE,
+            carrier = "Service Unavailable",
+            country = "Unknown",
+            tags = listOf("Unavailable", reason),
+            valid = false,
+            riskLevel = "UNAVAILABLE",
+            reportCount = 0,
+            lastReported = null,
+            source = "unavailable"
+        )
     }
 }

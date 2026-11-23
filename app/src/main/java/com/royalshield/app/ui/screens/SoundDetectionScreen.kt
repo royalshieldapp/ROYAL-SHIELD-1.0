@@ -1,5 +1,7 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
+import com.royalshield.app.ui.components.RoyalGoldButton
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -165,24 +167,32 @@ fun SoundDetectionScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // Control Trigger Button
-            Button(
-                onClick = {
-                    if (hasMicPermission) {
-                        if (state.isMonitoring) viewModel.stopMonitoring() else viewModel.startMonitoring()
-                    } else {
-                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (state.isMonitoring) Color(0xFFEF4444) else Color(0xFFD4AF37)
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) {
-                Text(
-                    text = if (state.isMonitoring) "STOP MONITORING" else "START SOUND GUARD",
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
+            if (state.isMonitoring) {
+                Button(
+                    onClick = { viewModel.stopMonitoring() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                ) {
+                    Text(
+                        text = "STOP MONITORING",
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            } else {
+                RoyalGoldButton(
+                    text = "START SOUND GUARD",
+                    onClick = {
+                        if (hasMicPermission) {
+                            viewModel.startMonitoring()
+                        } else {
+                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 50.dp,
+                    style = RoyalGoldButtonStyle.PILL
                 )
             }
 

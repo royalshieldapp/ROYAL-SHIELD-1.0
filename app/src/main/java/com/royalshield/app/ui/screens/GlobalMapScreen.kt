@@ -44,6 +44,8 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.*
 import com.google.maps.android.compose.*
 import com.royalshield.app.ui.components.RoyalFrameCard
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -55,6 +57,7 @@ import com.royalshield.app.features.riskprediction.ui.RiskMapUiState
 import com.royalshield.app.features.riskprediction.ui.riskZonesToWeightedPoints
 import com.royalshield.app.features.riskprediction.ui.createHeatmapProvider
 import com.royalshield.app.features.riskprediction.ui.calculateBoundingBox
+import com.royalshield.app.features.riskprediction.data.models.isRenderableOnMap
 import kotlin.math.*
 
 import com.royalshield.app.models.ThreatAlert
@@ -246,15 +249,18 @@ fun GlobalMapScreen(onBack: () -> Unit = {}) {
                 showArrivalAlert = true
             } else if (dist < 150) { // Final Arrival
                 showArrivalAlert = true
-            } else {
-                showArrivalAlert = false
             }
         }
     }
 
-    // Load Risk Data when camera moves or heatmap toggled
-    LaunchedEffect(cameraPositionState.isMoving, showRiskHeatmap) {
-        if (showRiskHeatmap && !cameraPositionState.isMoving) {
+    // Sync User Location to Risk ViewModel
+    LaunchedEffect(userLocation) {
+        userLocation?.let { riskViewModel.setUserLocation(it) }
+    }
+
+    // Load Risk Data when camera settles and a risk layer is visible.
+    LaunchedEffect(cameraPositionState.isMoving, showRiskHeatmap, riskUiState.showHotspots) {
+        if ((showRiskHeatmap || riskUiState.showHotspots) && !cameraPositionState.isMoving) {
             val bounds = calculateBoundingBox(cameraPositionState.position.target, cameraPositionState.position.zoom)
             riskViewModel.loadRiskMap(
                 bounds.southwest.latitude, bounds.southwest.longitude,
@@ -308,10 +314,11 @@ fun GlobalMapScreen(onBack: () -> Unit = {}) {
                 // Tabs
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                      TabButton("TRAFFIC", currentTab == 1, trafficAlerts.size, Modifier.weight(1f)) { currentTab = 1 }
                      TabButton("THREATS", currentTab == 0, threats.size, Modifier.weight(1f)) { currentTab = 0 }
+                     TabButton("RISK ZONE", currentTab == 2, if (riskUiState.selectedNormalizedZone != null) 1 else 0, Modifier.weight(1f)) { currentTab = 2 }
                 }
                 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -337,31 +344,131 @@ fun GlobalMapScreen(onBack: () -> Unit = {}) {
                                 }
                             )
                         }
-                    } else {
-                        items(threats) { threat ->
-                             ThreatCard(
-                                threat = threat,
-                                isSelected = selectedThreat == threat,
-                                onClick = {
-                                    selectedThreat = threat
-                                    scope.launch {
-                                        cameraPositionState.animate(
-                                            CameraUpdateFactory.newLatLngZoom(LatLng(threat.lat, threat.lon), 16f)
-                                        )
-                                    }
-                                },
-                                onNavigate = {
-                                    navigationDestination = LatLng(threat.lat, threat.lon)
-                                    isNavigating = true
-                                    scope.launch { 
-                                        try {
-                                            scaffoldState.bottomSheetState.partialExpand()
-                                        } catch (e: Exception) {
-                                            // Ignore expand errors
+                    } else if (currentTab == 0) {
+                        if (threats.isEmpty()) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 24.dp, horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (isFetchingThreats) "Scanning threat intelligence..."
+                                               else "No live threat indicators reported in this area.",
+                                        color = Color.Gray,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        } else {
+                            items(threats) { threat ->
+                                 ThreatCard(
+                                    threat = threat,
+                                    isSelected = selectedThreat == threat,
+                                    onClick = {
+                                        selectedThreat = threat
+                                        scope.launch {
+                                            cameraPositionState.animate(
+                                                CameraUpdateFactory.newLatLngZoom(LatLng(threat.lat, threat.lon), 16f)
+                                            )
+                                        }
+                                    },
+                                    onNavigate = {
+                                        navigationDestination = LatLng(threat.lat, threat.lon)
+                                        isNavigating = true
+                                        scope.launch { 
+                                            try {
+                                                scaffoldState.bottomSheetState.partialExpand()
+                                            } catch (e: Exception) {
+                                                // Ignore expand errors
+                                            }
                                         }
                                     }
+                                )
+                            }
+                        }
+                    } else if (currentTab == 2) {
+                        val zone = riskUiState.selectedNormalizedZone
+                        if (zone != null) {
+                            item {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0xFF1E293B))
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column {
+                                            Text("ZONE RISK INTELLIGENCE", color = RoyalGold, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                            Text("H3 Cell: ${zone.h3Cell}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        TextButton(onClick = { riskViewModel.clearSelection() }) {
+                                            Text("CLOSE", color = Color.Gray, fontSize = 11.sp)
+                                        }
+                                    }
+
+                                    Divider(color = Color.DarkGray, thickness = 0.5.dp)
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column {
+                                            Text("EXPOSURE INDEX", color = Color.Gray, fontSize = 9.sp)
+                                            Text("Risk ${zone.riskScore.toInt()}/100", color = when {
+                                                zone.riskScore >= 75.0 -> Color(0xFFFF3B30)
+                                                zone.riskScore >= 50.0 -> Color(0xFFFF9800)
+                                                zone.riskScore >= 25.0 -> Color(0xFFFFEB3B)
+                                                else -> Color(0xFF00E676)
+                                            }, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                                        }
+                                        Column {
+                                            Text("TREND", color = Color.Gray, fontSize = 9.sp)
+                                            Text("${zone.trend.symbol} ${zone.trend.label.uppercase()}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Column {
+                                            Text("SIGNALS / EVENTS", color = Color.Gray, fontSize = 9.sp)
+                                            Text("${zone.incidents} reports", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+
+                                    if (zone.confidence != null) {
+                                        Text(
+                                            text = "Confidence: ${(zone.confidence * 100).toInt()}% • Verified Model",
+                                            color = Color(0xFF00E5FF),
+                                            fontSize = 10.sp
+                                        )
+                                    }
+
+                                    RoyalGoldButton(
+                                        text = "EVALUATE SAFE ROUTE TO ZONE",
+                                        onClick = {
+                                            riskViewModel.setDestination(LatLng(zone.latitude, zone.longitude), "Zone ${zone.h3Cell}")
+                                            currentTab = 1
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        height = 44.dp,
+                                        fontSize = 11,
+                                        style = RoyalGoldButtonStyle.PILL
+                                    )
                                 }
-                            )
+                            }
+                        } else {
+                            item {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("Tap on any colored H3 risk polygon on the map to inspect its real-time analytics.", color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center)
+                                }
+                            }
                         }
                     }
                 }
@@ -413,8 +520,70 @@ fun GlobalMapScreen(onBack: () -> Unit = {}) {
                         compassEnabled = true
                     )
                 ) {
-                    // ... (Mismo contenido de Polyline, Markers de tráfico, Heatmap que antes)
-                    if (isNavigating && routePoints.isNotEmpty()) {
+                    // H3 Risk Zone Polygons
+                    if (riskUiState.showPolygons && riskUiState.normalizedRiskZones.isNotEmpty()) {
+                        riskUiState.normalizedRiskZones.forEach { zone ->
+                            if (zone.polygon.isNotEmpty()) {
+                                val isSelected = riskUiState.selectedNormalizedZone?.h3Cell == zone.h3Cell
+                                val baseColor = when (zone.riskLevel) {
+                                    com.royalshield.app.features.riskprediction.data.models.RiskLevel.CRITICAL -> Color(0xFF7A0026) // Deep Red / Purple
+                                    com.royalshield.app.features.riskprediction.data.models.RiskLevel.HIGH -> Color(0xFFFF3D00)     // Red
+                                    com.royalshield.app.features.riskprediction.data.models.RiskLevel.ELEVATED -> Color(0xFFFF9100) // Orange
+                                    com.royalshield.app.features.riskprediction.data.models.RiskLevel.GUARDED -> Color(0xFFFFD700)  // Yellow
+                                    com.royalshield.app.features.riskprediction.data.models.RiskLevel.LOW -> Color(0xFF00E676)      // Green
+                                }
+
+                                Polygon(
+                                    points = zone.polygon,
+                                    fillColor = baseColor.copy(alpha = if (isSelected) 0.50f else 0.28f),
+                                    strokeColor = if (isSelected) Color.White else baseColor.copy(alpha = 0.85f),
+                                    strokeWidth = if (isSelected) 8f else 3f,
+                                    clickable = true,
+                                    onClick = {
+                                        riskViewModel.selectNormalizedZone(zone)
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Verified hotspot markers from the Risk Prediction API.
+                    if (riskUiState.showHotspots) {
+                        riskUiState.normalizedHotspots
+                            .filter { it.isRenderableOnMap() }
+                            .forEach { hotspot ->
+                                val position = LatLng(hotspot.latitude, hotspot.longitude)
+                                Circle(
+                                    center = position,
+                                    radius = hotspot.radiusMeters.coerceIn(1.0, 50_000.0),
+                                    fillColor = Color(0x33FFD700),
+                                    strokeColor = Color(0xFFFFD700),
+                                    strokeWidth = 2f,
+                                )
+                                Marker(
+                                    state = MarkerState(position = position),
+                                    title = "Risk hotspot: ${hotspot.riskLevel.label}",
+                                    snippet = "${hotspot.eventCount} verified events",
+                                    icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_YELLOW),
+                                )
+                            }
+                    }
+
+                    // Route options polylines
+                    if (riskUiState.routeOptions.isNotEmpty()) {
+                        riskUiState.routeOptions.forEach { route ->
+                            val isSelected = route.routeId == riskUiState.selectedRoute?.routeId
+                            val routeColor = if (route.isRecommendedSafe) Color(0xFF00E676) else Color(0xFFFF9100)
+                            Polyline(
+                                points = route.waypoints,
+                                color = if (isSelected) routeColor else Color.Gray.copy(alpha = 0.6f),
+                                width = if (isSelected) 16f else 8f,
+                                geodesic = true,
+                                clickable = true,
+                                onClick = { riskViewModel.selectRoute(route) }
+                            )
+                        }
+                    } else if (isNavigating && routePoints.isNotEmpty()) {
                          Polyline(
                             points = routePoints,
                             color = if (showCyberMap) Color(0xFFFF00CC) else Color(0xFF00E5FF),
@@ -436,7 +605,7 @@ fun GlobalMapScreen(onBack: () -> Unit = {}) {
                         )
                     }
                     
-                    // ... (Mismo contenido de Heatmap y Hotspots)
+                    // Heatmap Overlay
                     if (showRiskHeatmap && heatmapProvider != null) {
                         TileOverlay(
                             tileProvider = heatmapProvider!!,
@@ -532,7 +701,51 @@ fun GlobalMapScreen(onBack: () -> Unit = {}) {
                     }
                 }
                 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // LIVE RISK CONTROL BAR (Transport Mode + Forecast Timeline)
+                if (!isNavigating) {
+                    com.royalshield.app.ui.components.LiveRiskControlBar(
+                        currentMode = riskUiState.travelMode,
+                        onModeSelected = { riskViewModel.setTravelMode(it) },
+                        currentHorizon = riskUiState.forecastHorizon,
+                        onHorizonSelected = { riskViewModel.setForecastHorizon(it) },
+                        showPolygons = riskUiState.showPolygons,
+                        onTogglePolygons = { /* toggled via state */ }
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // ROUTE COMPARISON CARD (Safe Route recommendations)
+                    if (riskUiState.routeOptions.isNotEmpty()) {
+                        com.royalshield.app.ui.components.RouteComparisonCard(
+                            routes = riskUiState.routeOptions,
+                            selectedRoute = riskUiState.selectedRoute,
+                            onSelectRoute = { riskViewModel.selectRoute(it) },
+                            onStartNavigation = {
+                                isNavigating = true
+                                riskViewModel.startNavigation()
+                            }
+                        )
+                    }
+                } else {
+                    // IN-APP TURN-BY-TURN NAVIGATION HEADER
+                    val activeRoute = riskUiState.selectedRoute
+                    com.royalshield.app.ui.components.InAppNavigationHeader(
+                        stepInstruction = riskUiState.activeNavigationStep?.instruction ?: "Follow Route",
+                        distanceMeters = distanceToDest,
+                        streetName = riskUiState.activeNavigationStep?.streetName ?: "Secured Sector",
+                        etaMinutes = activeRoute?.durationMinutes ?: (distanceToDest / 700).toInt().coerceAtLeast(1),
+                        distanceRemainingMiles = activeRoute?.distanceMiles ?: (distanceToDest / 1609.34),
+                        routeRiskScore = activeRoute?.riskScore ?: 28.0,
+                        onStopNavigation = {
+                            isNavigating = false
+                            riskViewModel.stopNavigation()
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Custom Map Controls (Zoom + / - / Locate)
                 if (!showCyberMap) {

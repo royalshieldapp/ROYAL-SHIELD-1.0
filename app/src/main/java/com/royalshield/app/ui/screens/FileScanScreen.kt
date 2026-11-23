@@ -176,7 +176,12 @@ fun FileScanScreen(
                         is ScanState.Error -> {
                             Text(state.error, color = Color.Red, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             Spacer(modifier = Modifier.height(12.dp))
-                            Button(onClick = { viewModel.reset() }) { Text("Try Again") }
+                            RoyalGoldButton(
+                                text = "Try Again",
+                                onClick = { viewModel.reset() },
+                                height = 42.dp,
+                                style = RoyalGoldButtonStyle.PILL
+                            )
                         }
                     }
                 }

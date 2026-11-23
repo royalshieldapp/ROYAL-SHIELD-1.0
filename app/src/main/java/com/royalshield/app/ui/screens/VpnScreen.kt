@@ -114,6 +114,7 @@ fun selectVerifiedVpnServer(current: VpnServer?, returned: List<VpnServer>): Vpn
 @Composable
 fun VpnScreen(
     onBack: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     billingManager: BillingManager? = null,
     onNavigateToPremium: () -> Unit = {}
 ) {
@@ -124,7 +125,7 @@ fun VpnScreen(
 
     val hasPremiumAccess = billingManager?.hasPremiumAccess?.collectAsState()?.value ?: false
     val currentProduct = billingManager?.currentProduct?.collectAsState()?.value
-    val hasVpnAccess = BuildConfig.DEBUG || (
+    val hasVpnAccess = (
         hasPremiumAccess && (
             currentProduct == BillingManager.PRODUCT_GOLD ||
                 currentProduct == BillingManager.PRODUCT_ULTIMATE
@@ -244,7 +245,7 @@ fun VpnScreen(
                         .padding(horizontal = 23.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    AurumHeader(onBack = onBack)
+                    AurumHeader(onBack = onBack, onNavigateToSettings = onNavigateToSettings)
                     Spacer(modifier = Modifier.height(26.dp))
                     AurumSegmentedTabs(selectedTab = selectedTab, onSelected = { selectedTab = it })
                     Spacer(modifier = Modifier.height(30.dp))
@@ -382,46 +383,57 @@ fun VpnScreen(
 private enum class VpnTab { WorldMap, ServerList }
 
 @Composable
-private fun AurumHeader(onBack: () -> Unit) {
+private fun AurumHeader(onBack: () -> Unit, onNavigateToSettings: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(66.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .size(46.dp)
+                .clip(CircleShape)
+                .border(1.dp, AurumStroke.copy(alpha = 0.85f), CircleShape)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Close, contentDescription = "Back", tint = AurumGold, modifier = Modifier.size(22.dp))
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(18.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFFFFE796), AurumGoldDeep))),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.Security, contentDescription = null, tint = AurumBlack, modifier = Modifier.size(30.dp))
+            Icon(Icons.Default.Security, contentDescription = null, tint = AurumBlack, modifier = Modifier.size(26.dp))
         }
-        Spacer(modifier = Modifier.width(18.dp))
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 "ROYAL VPN",
                 color = AurumGoldSoft,
-                fontSize = 26.sp,
+                fontSize = 22.sp,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 "PREMIUM - TIER I",
                 color = AurumMuted,
-                fontSize = 15.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                letterSpacing = 5.sp
+                letterSpacing = 3.sp
             )
         }
         Box(
             modifier = Modifier
-                .size(58.dp)
+                .size(46.dp)
                 .clip(CircleShape)
                 .border(1.dp, AurumStroke.copy(alpha = 0.85f), CircleShape)
-                .clickable(onClick = onBack),
+                .clickable(onClick = onNavigateToSettings),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.Settings, contentDescription = "Back", tint = AurumGold, modifier = Modifier.size(25.dp))
+            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = AurumGold, modifier = Modifier.size(22.dp))
         }
     }
 }

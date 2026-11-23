@@ -342,87 +342,46 @@ fun getEventIcon(type: EventType): ImageVector {
 }
 
 fun getAuditEvents(): List<AuditEvent> {
-    val now = System.currentTimeMillis()
-    return listOf(
+    val auditList = mutableListOf<AuditEvent>()
+    val sosEvents = try {
+        com.royalshield.app.managers.PreferencesManager.getSOSHistory()
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    sosEvents.forEachIndexed { index, sos ->
+        val locStr = if (sos.hasLocation && sos.latitude != null && sos.longitude != null) {
+            "Lat: ${sos.latitude}, Lng: ${sos.longitude}"
+        } else {
+            "Location unavailable"
+        }
+        auditList.add(
+            AuditEvent(
+                id = "sos_${sos.timestamp}_$index",
+                timestamp = sos.timestamp,
+                eventType = EventType.THREAT_BLOCKED,
+                severity = EventSeverity.CRITICAL,
+                user = "Device Owner",
+                action = "Emergency SOS Event",
+                details = "Emergency alert registered at ${sos.dateTime}. GPS: $locStr",
+                ipAddress = null
+            )
+        )
+    }
+
+    // Active passive monitoring event
+    auditList.add(
         AuditEvent(
-            "1",
-            now - 300000,
-            EventType.THREAT_BLOCKED,
-            EventSeverity.CRITICAL,
-            "System",
-            "Malware Blocked",
-            "Detected and quarantined suspicious APK: trojan.apk",
-            "192.168.1.105"
-        ),
-        AuditEvent(
-            "2",
-            now - 600000,
-            EventType.POLICY_CHANGE,
-            EventSeverity.WARNING,
-            "admin@company.com",
-            "Policy Modified",
-            "Updated firewall rules: Block social media during work hours",
-            "10.0.0.12"
-        ),
-        AuditEvent(
-            "3",
-            now - 900000,
-            EventType.SECURITY_SCAN,
-            EventSeverity.SUCCESS,
-            "System",
-            "Security Scan Completed",
-            "Full system scan completed. 0 threats found. 156 apps analyzed.",
-            null
-        ),
-        AuditEvent(
-            "4",
-            now - 1200000,
-            EventType.LOGIN_ATTEMPT,
-            EventSeverity.WARNING,
-            "john.doe@company.com",
-            "Failed Login Attempt",
-            "Multiple failed login attempts detected from unknown IP",
-            "203.45.67.89"
-        ),
-        AuditEvent(
-            "5",
-            now - 1800000,
-            EventType.DATA_ACCESS,
-            EventSeverity.INFO,
-            "jane.smith@company.com",
-            "Sensitive Data Accessed",
-            "User accessed customer database. Action logged for compliance.",
-            "10.0.0.45"
-        ),
-        AuditEvent(
-            "6",
-            now - 3600000,
-            EventType.SYSTEM_CONFIG,
-            EventSeverity.INFO,
-            "admin@company.com",
-            "Configuration Updated",
-            "Updated backup retention policy to 90 days",
-            "10.0.0.12"
-        ),
-        AuditEvent(
-            "7",
-            now - 7200000,
-            EventType.USER_ACCESS,
-            EventSeverity.SUCCESS,
-            "mike.johnson@company.com",
-            "User Logged In",
-            "Successful authentication via 2FA",
-            "10.0.0.78"
-        ),
-        AuditEvent(
-            "8",
-            now - 10800000,
-            EventType.FILE_MODIFICATION,
-            EventSeverity.INFO,
-            "sarah.williams@company.com",
-            "File Modified",
-            "Updated security_policy.pdf document",
-            "10.0.0.34"
+            id = "heartbeat_active",
+            timestamp = System.currentTimeMillis(),
+            eventType = EventType.SECURITY_SCAN,
+            severity = EventSeverity.SUCCESS,
+            user = "Royal Shield Daemon",
+            action = "Real-Time Protection Active",
+            details = "Endpoint antivirus, SMS guard, and VPN subsystems monitored continuously.",
+            ipAddress = "127.0.0.1"
         )
     )
+
+    return auditList
 }

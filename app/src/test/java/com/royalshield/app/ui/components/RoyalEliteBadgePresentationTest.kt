@@ -38,8 +38,8 @@ class RoyalEliteBadgePresentationTest {
     }
 
     @Test
-    fun subscriptionBadgeRemainsPromotionalWhenLocalPremiumStateIsTrue() {
-        assertEquals(RoyalEliteBadgeMode.PROMOTIONAL, subscriptionEliteBadgeMode(isPremium = true))
+    fun subscriptionBadgeIsActiveVerifiedWhenLocalPremiumStateIsTrue() {
+        assertEquals(RoyalEliteBadgeMode.ACTIVE_VERIFIED, subscriptionEliteBadgeMode(isPremium = true))
     }
 
     @Test

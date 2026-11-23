@@ -40,6 +40,8 @@ import com.royalshield.app.securitysetup.SecuritySetupStore
 import com.royalshield.app.securitysetup.securitySetupStartingPreferences
 import com.royalshield.app.ui.components.RoyalSecurityOrb
 import com.royalshield.app.ui.components.RoyalSecurityOrbState
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 
 @Composable
@@ -159,7 +161,8 @@ fun SecuritySetupScreen(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(24.dp),
             ) { Text("NOT NOW") }
-            Button(
+            RoyalGoldButton(
+                text = "ENABLE",
                 onClick = {
                     when (currentFeature) {
                         SecurityFeature.SMS_PHISHING -> showSmsDisclosure = true
@@ -169,9 +172,9 @@ fun SecuritySetupScreen(
                     }
                 },
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = Color.Black),
-                shape = RoundedCornerShape(24.dp),
-            ) { Text("ENABLE", fontWeight = FontWeight.Bold) }
+                height = 48.dp,
+                style = RoyalGoldButtonStyle.PILL
+            )
         }
     }
 }

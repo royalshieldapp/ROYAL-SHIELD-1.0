@@ -459,7 +459,7 @@ fun RoyalSecurityOrb(
         ProceduralSecurityOrbCanvas(
             state = state,
             phase = if (reducedMotion) 0f else plasmaPhase,
-            modifier = orbCoreModifier.alpha(0.34f),
+            modifier = orbCoreModifier.alpha(0.18f),
         )
     }
 }

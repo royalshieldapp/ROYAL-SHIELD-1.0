@@ -133,16 +133,16 @@ class PaywallViewModel(
 
     fun restorePurchases() {
         viewModelScope.launch {
-             _uiState.value = PaywallUiState.Loading
-             val result = billingManager.checkPremiumAccess()
-             if (result) {
-                 val pack = PreferencesManager.getPurchasedPack()
-                 _purchasedPack.value = pack
-                 _uiState.value = PaywallUiState.Success("Purchases Restored: $pack")
-             } else {
-                 _uiState.value = PaywallUiState.Error("No active purchases found")
-                 loadData() // Go back to show products
-             }
+            _uiState.value = PaywallUiState.Loading
+            billingManager.restorePurchases { hasPremium, packId ->
+                if (hasPremium) {
+                    _purchasedPack.value = packId
+                    _uiState.value = PaywallUiState.Success("Purchases Restored: ${packId ?: "Premium"}")
+                } else {
+                    _uiState.value = PaywallUiState.Error("No active purchases found")
+                    loadData() // Go back to show products
+                }
+            }
         }
     }
 }

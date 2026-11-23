@@ -12,6 +12,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import com.royalshield.app.security.SecurityEventLog
 
 /**
  * Manages GPS location for secure tracking.
@@ -40,7 +41,7 @@ class GpsLocationManager(
         locationCallback = object : LocationCallback() {
             override fun onLocationResult(locationResult: LocationResult) {
                 locationResult.lastLocation?.let {
-                    Log.d("GpsLocationManager", "New Location: ${it.latitude}, ${it.longitude}")
+                    Log.d("GpsLocationManager", SecurityEventLog.locationUpdateReceived())
                     sendLocationToServer(it.latitude, it.longitude)
                     onLocationChanged?.invoke(it)
                 }
@@ -87,7 +88,7 @@ class GpsLocationManager(
                     if (!response.isSuccessful) Log.e("GpsLocationManager", "Location sync failed: ${response.code}")
                 }
             } catch (e: Exception) {
-                Log.e("GpsLocationManager", "Network failure: ${e.message}")
+                Log.e("GpsLocationManager", "Location sync unavailable")
             }
         }
     }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -119,15 +120,13 @@ fun UnavailableFeatureCard(
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.Center) {
-                Button(
+                RoyalGoldButton(
+                    text = "Reintentar",
                     onClick = onRetry,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RoyalGold,
-                        contentColor = Color.Black,
-                    ),
-                ) {
-                    Text("Reintentar", fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.width(140.dp),
+                    height = 44.dp,
+                    style = RoyalGoldButtonStyle.PILL
+                )
             }
         }
     }

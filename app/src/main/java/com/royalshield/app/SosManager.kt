@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import com.google.android.gms.location.LocationServices
 import com.royalshield.app.managers.PreferencesManager
+import com.royalshield.app.security.SecurityEventLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -47,7 +48,7 @@ object SosManager {
         if (allContacts.isEmpty()) {
             Toast.makeText(
                 context,
-                "¡No tienes contactos de emergencia! Toca el icono de persona (👤) arriba a la derecha para agregarlos.",
+                "No emergency contacts configured! Please add emergency contacts to enable SOS dispatch.",
                 Toast.LENGTH_LONG
             ).show()
             try {
@@ -112,9 +113,9 @@ object SosManager {
         phoneNumbers.forEach { phone ->
             twilio.sendEmergencySms(phone, message, lat, lng) { success ->
                 if (success) {
-                    Log.d("SosManager", "SOS sent successfully to $phone")
+                    Log.d("SosManager", SecurityEventLog.sosDelivery(success = true))
                 } else {
-                    Log.e("SosManager", "Total failure sending SOS to $phone")
+                    Log.e("SosManager", SecurityEventLog.sosDelivery(success = false))
                 }
             }
         }

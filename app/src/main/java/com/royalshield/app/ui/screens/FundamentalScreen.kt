@@ -15,11 +15,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FundamentalScreen(onBackPressed: () -> Unit) {
+fun FundamentalScreen(
+    onBackPressed: () -> Unit,
+    onCourseClick: (FundamentalCourse) -> Unit = {}
+) {
     val courses = remember {
         listOf(
             FundamentalCourse("Phishing 101", "Learn to identify fake emails and scams.", "10 min", Color(0xFFF44336)),
@@ -71,7 +75,7 @@ fun FundamentalScreen(onBackPressed: () -> Unit) {
             }
 
             items(courses) { course ->
-                FundamentalCourseCard(course)
+                FundamentalCourseCard(course = course, onClick = { onCourseClick(course) })
             }
         }
     }
@@ -80,11 +84,14 @@ fun FundamentalScreen(onBackPressed: () -> Unit) {
 data class FundamentalCourse(val title: String, val description: String, val duration: String, val color: Color)
 
 @Composable
-fun FundamentalCourseCard(course: FundamentalCourse) {
+fun FundamentalCourseCard(course: FundamentalCourse, onClick: () -> Unit = {}) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E1E)),
         shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().height(100.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(100.dp)
+            .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),

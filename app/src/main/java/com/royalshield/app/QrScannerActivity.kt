@@ -1,5 +1,7 @@
 package com.royalshield.app
 
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
+import com.royalshield.app.ui.components.RoyalGoldButton
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -231,13 +233,10 @@ fun CameraPreviewContent(onClose: () -> Unit) {
                             }
                         } else if (json.optString("type") == "voice_unlock") {
                             isVoiceUnlocking = true
-                            val token = json.optString("token")
-                            if (token == "ROYAL-VOICE-UNLOCKED-2026") {
-                                com.royalshield.app.managers.PreferencesManager.setVoiceUnlocked(true)
-                                voiceUnlockSuccess = true
-                            } else {
-                                voiceUnlockSuccess = false
-                            }
+                            // Legacy reusable QR credentials are compromised by design.
+                            // Keep this path fail-closed until the server provides an
+                            // authenticated, one-time, device-bound challenge.
+                            voiceUnlockSuccess = false
                         } else if (json.optString("type") == "discount" && json.optString("code").equals("shield26", ignoreCase = true)) {
                             isDiscountApplying = true
                             com.royalshield.app.managers.PreferencesManager.setDiscountApplied(true)
@@ -284,7 +283,7 @@ fun CameraPreviewContent(onClose: () -> Unit) {
                         } else {
                              Icon(Icons.Default.Error, null, tint = NeonRed, modifier = Modifier.size(64.dp))
                             Spacer(Modifier.height(16.dp))
-                            Text("Invalid Unlock Token", color = NeonRed, fontWeight = FontWeight.Bold)
+                            Text("Legacy voice unlock is disabled", color = NeonRed, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(24.dp))
                             Button(onClick = {
                                 isVoiceUnlocking = false
@@ -469,18 +468,24 @@ fun ScanResultDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = onOpen,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = when (result.safety) {
-                        UrlSafety.MALICIOUS -> NeonRed
-                        else -> RoyalGold
-                    },
-                    contentColor = Color.Black
-                ),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text("OPEN LINK", fontWeight = FontWeight.Bold)
+            if (result.safety == UrlSafety.MALICIOUS) {
+                Button(
+                    onClick = onOpen,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NeonRed,
+                        contentColor = Color.Black
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("OPEN LINK", fontWeight = FontWeight.Bold)
+                }
+            } else {
+                RoyalGoldButton(
+                    text = "OPEN LINK",
+                    onClick = onOpen,
+                    height = 40.dp,
+                    style = RoyalGoldButtonStyle.PILL
+                )
             }
         },
         dismissButton = {

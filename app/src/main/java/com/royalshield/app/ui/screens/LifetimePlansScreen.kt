@@ -38,6 +38,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.royalshield.app.R
 import com.royalshield.app.managers.BillingManager
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.ui.viewmodels.PaywallUiState
 import com.royalshield.app.ui.viewmodels.PaywallViewModel
@@ -148,16 +150,16 @@ fun PremiumEliteScreen(
 
 @Composable private fun PlansError(message: String, retry: () -> Unit) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
     Text(message, color = Color.White.copy(.84f), textAlign = TextAlign.Center)
-    Spacer(Modifier.height(14.dp)); Button(retry, colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = Color.Black)) { Text("RETRY", fontWeight = FontWeight.Black) }
+    Spacer(Modifier.height(14.dp)); RoyalGoldButton(text = "RETRY", onClick = retry, modifier = Modifier.width(120.dp), height = 40.dp, style = RoyalGoldButtonStyle.PILL)
 }
 
 @Composable private fun PlansActions(enabled: Boolean, purchasing: Boolean, onPurchase: () -> Unit, onRestore: () -> Unit, onLimited: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.94f), Color.Black))).padding(horizontal = 24.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Button(onPurchase, enabled = enabled, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = Color.Black, disabledContainerColor = RoyalGold.copy(.34f))) {
-            Text(if (purchasing) "OPENING GOOGLE PLAY…" else "CONTINUE", fontSize = 20.sp, fontWeight = FontWeight.Black)
-        }
+        RoyalGoldButton(text = if (purchasing) "OPENING GOOGLE PLAY…" else "CONTINUE", onClick = onPurchase, enabled = enabled, modifier = Modifier.fillMaxWidth(), height = 56.dp, fontSize = 18, isLoading = purchasing, style = RoyalGoldButtonStyle.PILL)
         Text("Restore purchases", color = RoyalGold.copy(.88f), fontSize = 13.sp, modifier = Modifier.clickable(!purchasing, onClick = onRestore).padding(7.dp))
-        Text("Continue with Limited Features", color = Color.White.copy(.52f), fontSize = 11.sp, modifier = Modifier.clickable(!purchasing, onClick = onLimited).padding(5.dp))
+        TextButton(onClick = onLimited, enabled = !purchasing) {
+            Text("SKIP", color = Color.White.copy(if (purchasing) .32f else .72f), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
     }
 }
 

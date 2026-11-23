@@ -11,12 +11,11 @@ import org.json.JSONObject
 import java.io.IOException
 import com.royalshield.app.managers.PreferencesManager
 
-class VirusTotalRepository {
+open class VirusTotalRepository(protected val client: OkHttpClient = OkHttpClient()) {
 
-    private val client = OkHttpClient()
     private val baseUrl = "https://www.virustotal.com/api/v3"
 
-    private fun getApiKey(): String? {
+    protected open fun getApiKey(): String? {
         return PreferencesManager.getVirusTotalApiKey()
     }
 
@@ -78,10 +77,14 @@ class VirusTotalRepository {
         }
     }
 
-    suspend fun scanFileHash(hash: String): ScanResult = withContext(Dispatchers.IO) {
+    open suspend fun scanFileHash(hash: String): ScanResult = withContext(Dispatchers.IO) {
         val apiKey = getApiKey()
         if (apiKey.isNullOrBlank()) {
-            return@withContext ScanResult("API Key missing")
+            return@withContext ScanResult(
+                severity = "unavailable",
+                status = FileScanStatus.CONFIG_MISSING,
+                message = "VirusTotal API key is not configured. Threat lookup unavailable."
+            )
         }
 
         try {
@@ -92,25 +95,97 @@ class VirusTotalRepository {
                 .build()
 
             val response = client.newCall(request).execute()
-            if (!response.isSuccessful) {
-                return@withContext ScanResult("unknown") // Treat 404 as unknown/clean for now
+            when (response.code) {
+                404 -> return@withContext ScanResult(
+                    severity = "not_found",
+                    status = FileScanStatus.NOT_FOUND,
+                    message = "File hash not found in threat intelligence database."
+                )
+                429 -> return@withContext ScanResult(
+                    severity = "rate_limited",
+                    status = FileScanStatus.RATE_LIMITED,
+                    message = "VirusTotal API query rate limit reached. Please try again later."
+                )
+                401, 403 -> return@withContext ScanResult(
+                    severity = "unavailable",
+                    status = FileScanStatus.CONFIG_MISSING,
+                    message = "VirusTotal API key is unauthorized or invalid."
+                )
+                in 500..599 -> return@withContext ScanResult(
+                    severity = "unavailable",
+                    status = FileScanStatus.SERVICE_UNAVAILABLE,
+                    message = "VirusTotal intelligence service is currently unavailable."
+                )
             }
 
-            val json = JSONObject(response.body?.string() ?: "{}")
+            if (!response.isSuccessful) {
+                return@withContext ScanResult(
+                    severity = "error",
+                    status = FileScanStatus.ERROR,
+                    message = "VirusTotal request failed with HTTP ${response.code}"
+                )
+            }
+
+            val bodyString = response.body?.string() ?: "{}"
+            val json = JSONObject(bodyString)
             val attributes = json.optJSONObject("data")?.optJSONObject("attributes")
             val stats = attributes?.optJSONObject("last_analysis_stats")
-            
-            val verdict = verdictFromStats(stats)
-            val severity = when (verdict.verdict) {
-                "malicious" -> "high"
-                "suspicious" -> "medium"
-                else -> "low"
-            }
-            
-            return@withContext ScanResult(severity)
 
+            if (stats == null) {
+                return@withContext ScanResult(
+                    severity = "unavailable",
+                    status = FileScanStatus.SERVICE_UNAVAILABLE,
+                    message = "Threat intelligence response contained no analysis statistics."
+                )
+            }
+
+            val malicious = stats.optInt("malicious", 0)
+            val suspicious = stats.optInt("suspicious", 0)
+            val harmless = stats.optInt("harmless", 0)
+            val undetected = stats.optInt("undetected", 0)
+            val total = malicious + suspicious + harmless + undetected
+
+            if (total == 0) {
+                return@withContext ScanResult(
+                    severity = "not_found",
+                    status = FileScanStatus.NOT_FOUND,
+                    message = "No engine analysis stats available for this file hash."
+                )
+            }
+
+            val status = when {
+                malicious > 0 -> FileScanStatus.MALICIOUS
+                suspicious > 0 -> FileScanStatus.SUSPICIOUS
+                else -> FileScanStatus.CLEAN
+            }
+
+            val severity = when (status) {
+                FileScanStatus.MALICIOUS -> "high"
+                FileScanStatus.SUSPICIOUS -> "medium"
+                FileScanStatus.CLEAN -> "low"
+                else -> "unknown"
+            }
+
+            return@withContext ScanResult(
+                severity = severity,
+                status = status,
+                malicious = malicious,
+                suspicious = suspicious,
+                harmless = harmless,
+                undetected = undetected,
+                message = when (status) {
+                    FileScanStatus.MALICIOUS -> "$malicious security engines flagged this file as malicious."
+                    FileScanStatus.SUSPICIOUS -> "$suspicious security engines flagged this file as suspicious."
+                    FileScanStatus.CLEAN -> "Verified clean by $total security engines."
+                    else -> ""
+                }
+            )
         } catch (e: Exception) {
-            return@withContext ScanResult("error")
+            return@withContext ScanResult(
+                severity = "error",
+                status = FileScanStatus.ERROR,
+                message = e.message ?: "Network error during threat lookup."
+            )
         }
     }
 
@@ -202,8 +277,41 @@ class VirusTotalRepository {
     }
 }
 
+enum class FileScanStatus {
+    MALICIOUS,
+    SUSPICIOUS,
+    CLEAN,
+    NOT_FOUND,
+    CONFIG_MISSING,
+    RATE_LIMITED,
+    SERVICE_UNAVAILABLE,
+    ERROR;
+
+    companion object {
+        fun fromSeverity(severity: String): FileScanStatus = when (severity.lowercase()) {
+            "high", "malicious" -> MALICIOUS
+            "medium", "suspicious" -> SUSPICIOUS
+            "low", "safe", "clean" -> CLEAN
+            "not_found" -> NOT_FOUND
+            "api key missing" -> CONFIG_MISSING
+            "rate_limited" -> RATE_LIMITED
+            "unavailable" -> SERVICE_UNAVAILABLE
+            else -> ERROR
+        }
+    }
+}
+
 data class UrlResult(val verdict: String, val score: Int, val reason: String)
-data class ScanResult(val severity: String)
+
+data class ScanResult(
+    val severity: String,
+    val status: FileScanStatus = FileScanStatus.fromSeverity(severity),
+    val malicious: Int = 0,
+    val suspicious: Int = 0,
+    val harmless: Int = 0,
+    val undetected: Int = 0,
+    val message: String = ""
+)
 
 fun calculateSHA256(file: java.io.File): String {
     val digest = java.security.MessageDigest.getInstance("SHA-256")

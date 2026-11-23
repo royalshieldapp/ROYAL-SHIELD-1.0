@@ -280,12 +280,14 @@ private fun PhoneIntelResultSection(result: ReputationResult) {
         ReputationStatus.CAUTION -> RoyalGold
         ReputationStatus.SPAM -> Color(0xFFFF9800)
         ReputationStatus.MALICIOUS -> NeonRed
+        ReputationStatus.UNAVAILABLE -> Color(0xFFFFA000)
     }
     val statusLabel = when (result.status) {
         ReputationStatus.SAFE -> "SAFE"
         ReputationStatus.CAUTION -> "CAUTION"
         ReputationStatus.SPAM -> "SPAM"
         ReputationStatus.MALICIOUS -> "MALICIOUS"
+        ReputationStatus.UNAVAILABLE -> "SERVICE UNAVAILABLE"
     }
     val riskLevelColor = when (result.riskLevel.uppercase()) {
         "LOW" -> SafeGreen
@@ -352,6 +354,17 @@ private fun PhoneIntelResultSection(result: ReputationResult) {
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium
                 )
+
+                if (result.status == ReputationStatus.UNAVAILABLE) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        "Reputation service is currently unreachable or unconfigured. No threat verdict could be verified.",
+                        color = Color.LightGray,
+                        fontSize = 12.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
         }
 

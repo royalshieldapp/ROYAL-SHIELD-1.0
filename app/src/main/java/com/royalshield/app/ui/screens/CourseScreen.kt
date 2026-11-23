@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.ui.components.CyberButtonRound
 import com.royalshield.app.ui.theme.SafeGreen
@@ -461,19 +463,17 @@ fun CourseDetailView(course: Course, progress: CourseProgress?, onBack: () -> Un
             }
 
             item {
-                Button(
+                RoyalGoldButton(
+                    text = "START COURSE",
                     onClick = { 
-                        // Start with first lesson
                         course.lessons.firstOrNull()?.let { firstLesson ->
                             selectedLesson = firstLesson
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = RoyalGold),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("START COURSE", color = Color.Black, fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 56.dp,
+                    style = RoyalGoldButtonStyle.PILL
+                )
             }
             
             item {
@@ -1486,16 +1486,14 @@ fun CertificateCard(certificate: Certificate) {
                 
                 Spacer(modifier = Modifier.height(16.dp))
                 
-                Button(
+                RoyalGoldButton(
+                    text = "Download Certificate",
+                    icon = Icons.Default.Download,
                     onClick = { /* Download certificate */ },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = RoyalGold),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Icon(Icons.Default.Download, null, tint = Color.Black)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Download Certificate", color = Color.Black, fontWeight = FontWeight.Bold)
-                }
+                    height = 50.dp,
+                    style = RoyalGoldButtonStyle.PILL
+                )
             }
         }
     }

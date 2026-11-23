@@ -48,9 +48,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.royalshield.app.R
+import com.royalshield.app.ui.components.ProceduralSecurityOrbCanvas
 import com.royalshield.app.ui.components.ROYAL_SECURITY_ORB_FRAMES
 import com.royalshield.app.ui.components.RegistrationOrbResolvedMotion
+import com.royalshield.app.ui.components.RoyalSecurityOrbState
 import com.royalshield.app.ui.components.registrationOrbMotionProfile
+import com.royalshield.app.ui.components.resolveOrbFrameBlend
 import com.royalshield.app.ui.components.resolveRegistrationOrbMotion
 import com.royalshield.app.ui.theme.Orbitron
 import com.royalshield.app.ui.theme.RoyalGold
@@ -176,12 +179,18 @@ private fun RegistrationOrbHeroContent(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val layout = registrationOrbHeroLayout()
+    val frameBlend = resolveOrbFrameBlend(if (motion.continuousMotionEnabled) sweepPhase else 0f)
     val shape = RoundedCornerShape(layout.cornerRadiusDp.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(Color.Black.copy(alpha = 0.30f), shape)
-            .border(1.5.dp, RoyalGold.copy(alpha = 0.72f), shape)
+            .neonSweepBorder(
+                strokeWidth = 1.6.dp,
+                shape = shape,
+                glowAlpha = 0.90f,
+                durationMillis = 4000,
+            )
             .padding(horizontal = layout.horizontalPaddingDp.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -237,23 +246,35 @@ private fun RegistrationOrbHeroContent(
                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
-            Image(
-                painter = painterResource(
-                    ROYAL_SECURITY_ORB_FRAMES[
-                        (sweepPhase * ROYAL_SECURITY_ORB_FRAMES.size)
-                            .toInt()
-                            .coerceIn(0, ROYAL_SECURITY_ORB_FRAMES.lastIndex)
-                    ],
-                ),
-                contentDescription = null,
-                modifier = Modifier
+            val orbCoreModifier = Modifier
                     .size(layout.orbSizeDp.dp)
                     .graphicsLayer {
                         translationY = motion.offsetYDp.dp.toPx()
                         scaleX = motion.scale * pressScale
                         scaleY = motion.scale * pressScale
                     }
-                    .alpha(0.88f),
+            Image(
+                painter = painterResource(
+                    if (motion.continuousMotionEnabled) {
+                        ROYAL_SECURITY_ORB_FRAMES[frameBlend.frameIndex]
+                    } else {
+                        R.drawable.royal_security_orb
+                    },
+                ),
+                contentDescription = null,
+                modifier = orbCoreModifier.alpha(0.94f * (1f - frameBlend.blendFraction)),
+            )
+            if (motion.continuousMotionEnabled && frameBlend.blendFraction > 0f) {
+                Image(
+                    painter = painterResource(ROYAL_SECURITY_ORB_FRAMES[frameBlend.nextFrameIndex]),
+                    contentDescription = null,
+                    modifier = orbCoreModifier.alpha(0.94f * frameBlend.blendFraction),
+                )
+            }
+            ProceduralSecurityOrbCanvas(
+                state = RoyalSecurityOrbState.LOCKED,
+                phase = if (motion.continuousMotionEnabled) sweepPhase else 0f,
+                modifier = orbCoreModifier.alpha(0.30f),
             )
         }
 

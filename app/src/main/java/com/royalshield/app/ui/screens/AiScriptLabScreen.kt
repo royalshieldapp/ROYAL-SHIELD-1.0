@@ -27,6 +27,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.ui.theme.SafeGreen
 import com.royalshield.app.ui.theme.NeonRed
@@ -166,7 +168,9 @@ fun AiScriptLabScreen(onBack: () -> Unit) {
             }
 
             // GENERATE BUTTON
-            Button(
+            RoyalGoldButton(
+                text = if (isGenerating) "Generating..." else "Generate Script",
+                icon = if (!isGenerating) Icons.Default.AutoAwesome else null,
                 onClick = {
                     if (prompt.length < 10) {
                         Toast.makeText(context, "Please describe your script in more detail.", Toast.LENGTH_SHORT).show()
@@ -179,23 +183,12 @@ fun AiScriptLabScreen(onBack: () -> Unit) {
                         }
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalGold),
-                shape = RoundedCornerShape(12.dp),
-                enabled = !isGenerating
-            ) {
-                if (isGenerating) {
-                    CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(24.dp))
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text("Generating...", color = Color.Black, fontWeight = FontWeight.Bold)
-                } else {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color.Black)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text("Generate Script", color = Color.Black, fontWeight = FontWeight.Bold)
-                }
-            }
+                modifier = Modifier.fillMaxWidth(),
+                height = 56.dp,
+                enabled = !isGenerating,
+                isLoading = isGenerating,
+                style = RoyalGoldButtonStyle.PILL
+            )
 
             // OUTPUT SECTION
             AnimatedVisibility(visible = generatedScript.isNotEmpty()) {
@@ -242,35 +235,5 @@ fun AiScriptLabScreen(onBack: () -> Unit) {
             Spacer(modifier = Modifier.height(32.dp))
         }
     }
-    }
-}
-
-// Mock AI Logic
-private fun generateMockScript(prompt: String): String {
-    val p = prompt.lowercase()
-    return when {
-        p.contains("python") -> """
-import os
-
-print("Simulated Python Script for: " + "$prompt")
-# Todo: Implement actual logic
-        """.trimIndent()
-
-        p.contains("bash") -> """
-#!/bin/bash
-echo "Simulated Bash Script for: $prompt"
-# Todo: Implement actual logic
-        """.trimIndent()
-        
-        else -> """
-# Script generated for: "$prompt"
-# Language: Python (Default)
-
-def main():
-    print("AI Script Generation Successful")
-
-if __name__ == "__main__":
-    main()
-        """.trimIndent()
     }
 }

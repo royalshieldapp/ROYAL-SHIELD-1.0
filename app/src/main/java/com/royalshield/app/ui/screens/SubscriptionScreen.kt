@@ -50,6 +50,7 @@ import com.royalshield.app.subscription.SubscriptionManager
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.Icons
 import com.royalshield.app.ui.components.RoyalEliteBadge
+import com.royalshield.app.ui.components.royalEliteBadgePresentation
 import com.royalshield.app.ui.components.subscriptionEliteBadgeMode
 
 data class UiSubscriptionTier(
@@ -101,7 +102,7 @@ fun SubscriptionScreen(
     
     val demoTiers = listOf(
         UiSubscriptionTier(
-            title = products?.starter?.title ?: "Starter Shield",
+            title = "Starter Shield",
             price = products?.starter?.price ?: "One-time price unavailable",
             perks = listOf("Basic threat scan", "Safe Browsing", "1 Device"),
             accent = Color.White,
@@ -109,7 +110,7 @@ fun SubscriptionScreen(
             productDetails = products?.starter?.originalDetails // This holds the real Google Play details
         ),
         UiSubscriptionTier(
-            title = products?.gold?.title ?: "Gold Bundle",
+            title = "Gold Bundle",
             price = products?.gold?.price ?: "One-time price unavailable",
             perks = listOf("Priority Support", "Cloud Reports", "10 Devices + Admin Panel"),
             accent = goldColor,
@@ -117,7 +118,7 @@ fun SubscriptionScreen(
             productDetails = products?.gold?.originalDetails
         ),
         UiSubscriptionTier(
-            title = products?.ultimate?.title ?: "Ultimate Shield",
+            title = "Ultimate Shield",
             price = products?.ultimate?.price ?: "One-time price unavailable",
             perks = listOf("Dedicated Analyst", "API Access", "Unlimited Devices", "Forensic Audit"),
             accent = redColor,
@@ -188,18 +189,20 @@ fun SubscriptionScreen(
                 }
             }
 
+            val badgeMode = subscriptionEliteBadgeMode(isPremium)
+            val badgePresentation = royalEliteBadgePresentation(badgeMode)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RoyalEliteBadge(
-                    mode = subscriptionEliteBadgeMode(isPremium),
+                    mode = badgeMode,
                     modifier = Modifier.size(84.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "Preview of Royal Elite benefit",
+                    text = badgePresentation.statusText,
                     color = goldColor,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp
@@ -216,7 +219,7 @@ fun SubscriptionScreen(
                         .border(1.dp, goldColor, RoundedCornerShape(8.dp))
                 ) {
                     Text(
-                        text = "🎁 10% QR Discount Applied!",
+                        text = "ðŸŽ 10% QR Discount Applied!",
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         color = goldColor,
                         fontWeight = FontWeight.Bold,
@@ -242,16 +245,10 @@ fun SubscriptionScreen(
                         tier = tier,
                         onSubscribe = {
                             // Find the correct product ID to select in ViewModel
-                            val productId = when(tier.title) {
-                                products?.starter?.title -> BillingManager.PRODUCT_STARTER
-                                products?.gold?.title -> BillingManager.PRODUCT_GOLD
-                                products?.ultimate?.title -> BillingManager.PRODUCT_ULTIMATE
-                                else -> {
-                                    // Fallback mapping if products aren't ready yet or names mismatch
-                                    if (tier.title.contains("Starter")) BillingManager.PRODUCT_STARTER
-                                    else if (tier.title.contains("Gold")) BillingManager.PRODUCT_GOLD
-                                    else BillingManager.PRODUCT_ULTIMATE
-                                }
+                            val productId = when {
+                                tier.title.contains("Starter", ignoreCase = true) -> BillingManager.PRODUCT_STARTER
+                                tier.title.contains("Gold", ignoreCase = true) -> BillingManager.PRODUCT_GOLD
+                                else -> BillingManager.PRODUCT_ULTIMATE
                             }
                             
                             // Improved activity context retrieval
@@ -330,7 +327,7 @@ fun SubscriptionTierCard(tier: UiSubscriptionTier, onSubscribe: () -> Unit) {
                 HorizontalDivider(color = Color.Gray.copy(alpha = 0.2f))
                 
                 tier.perks.forEach {
-                    Text(text = "• $it", color = Color(0xFFCCCCCC), fontSize = 13.sp)
+                    Text(text = "â€¢ $it", color = Color(0xFFCCCCCC), fontSize = 13.sp)
                 }
                 
                 Spacer(modifier = Modifier.height(16.dp))

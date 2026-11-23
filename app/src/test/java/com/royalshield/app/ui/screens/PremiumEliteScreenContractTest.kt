@@ -34,7 +34,8 @@ class PremiumEliteScreenContractTest {
         assertTrue(source.contains("CHOOSE YOUR PROTECTION"))
         assertTrue(source.contains("Select the plan that fits your security needs."))
         assertTrue(source.contains("Restore purchases"))
-        assertTrue(source.contains("Continue with Limited Features"))
+        assertTrue(source.contains("Text(\"SKIP\""))
+        assertFalse(source.contains("Continue with Limited Features"))
         assertFalse(source.contains("/month"))
         assertFalse(Regex("\"\\$\\d+\\.\\d{2}\"").containsMatchIn(source))
     }

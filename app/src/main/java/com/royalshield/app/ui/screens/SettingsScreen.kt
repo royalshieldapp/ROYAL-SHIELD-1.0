@@ -83,6 +83,14 @@ fun SettingsScreen(
     var historyEnabled by remember { mutableStateOf(PreferencesManager.isHistoryEnabled()) }
     var activeContentWindow by remember { mutableStateOf<SettingsContentWindow?>(null) }
 
+    BackHandler {
+        if (activeContentWindow != null) {
+            activeContentWindow = null
+        } else {
+            onBackPressed()
+        }
+    }
+
 
 
     // Background Image

@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.royalshield.app.subscription.EntitlementStore
 import com.royalshield.app.subscription.SubscriptionTier
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 
 @Composable
@@ -73,12 +75,13 @@ fun LockedUpsellCard(
                 fontSize = 14.sp
             )
             
-            Button(
+            RoyalGoldButton(
+                text = "Upgrade to ${requiredTier.name}",
                 onClick = onNavigateToPlans,
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalGold)
-            ) {
-                Text("Upgrade to ${requiredTier.name}", color = Color.Black)
-            }
+                modifier = Modifier.fillMaxWidth(0.85f),
+                height = 50.dp,
+                style = RoyalGoldButtonStyle.PILL
+            )
         }
     }
 }

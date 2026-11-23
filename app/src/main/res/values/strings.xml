@@ -240,8 +240,8 @@
     <string name="law_battery_protocol">Low Battery Protocol</string>
     <string name="law_battery_protocol_desc">Automatically sends location when battery &lt; 15%</string>
     
-    <!-- Mapbox Configuration -->
-    <string name="mapbox_access_token">pk.eyJ1IjoiZmFiaWFuYWx2YXJlejkyIiwiYSI6ImNtaXF3Y3ZhdTBmN2szZnB5MGc2ZzZ6eGMifQ.3biDeAcgBt2kbVjb_V8g-w</string>
+    <!-- Mapbox Configuration (Configure real token in local.properties or Mapbox dashboard) -->
+    <string name="mapbox_access_token" translatable="false">YOUR_MAPBOX_ACCESS_TOKEN</string>
 
     <!-- Loyalty Program -->
     <string name="loyalty_program">Loyalty Program</string>

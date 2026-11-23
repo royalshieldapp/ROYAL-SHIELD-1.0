@@ -7,6 +7,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.royalshield.app.models.*
+import com.royalshield.app.security.SecurityEventLog
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.*
@@ -150,7 +151,7 @@ class ReferralManager(private val context: Context) {
                 .set(updates, SetOptions.merge())
                 .await()
             
-            Log.d(TAG, "Invite created successfully: $code")
+            Log.d(TAG, SecurityEventLog.inviteCreated())
             Result.success(invite)
             
         } catch (e: Exception) {
@@ -250,7 +251,7 @@ class ReferralManager(private val context: Context) {
                 activateDuoShield(code)
             }
             
-            Log.d(TAG, "Invite claimed: $code by $friendEmail")
+            Log.d(TAG, SecurityEventLog.inviteClaimed())
             Result.success(true)
             
         } catch (e: Exception) {
@@ -332,7 +333,7 @@ class ReferralManager(private val context: Context) {
                 .update("referral.activeInviteCount", FieldValue.increment(-1))
                 .await()
             
-            Log.d(TAG, "✅ Duo Shield activated: $inviterUid <-> $friendUid")
+            Log.d(TAG, SecurityEventLog.duoShieldActivated())
             Result.success(true)
             
         } catch (e: Exception) {

@@ -82,6 +82,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.royalshield.app.R
 import com.royalshield.app.managers.AiManager
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
 import kotlinx.coroutines.launch
 
@@ -209,9 +211,11 @@ fun SolutionEngineResolutionScreen(
                 }
             }
 
-            Button(
+            RoyalGoldButton(
+                text = if (status == ResolutionStatus.ANALYZING) "Analyzing..." else "Analyze Problem",
+                icon = if (status != ResolutionStatus.ANALYZING) Icons.Default.AutoAwesome else null,
                 onClick = {
-                    if (!canAnalyze || status == ResolutionStatus.ANALYZING) return@Button
+                    if (!canAnalyze || status == ResolutionStatus.ANALYZING) return@RoyalGoldButton
                     val selected = selectedCategory
                     val prompt = "${selected?.prompt ?: "Security issue"}: ${problem.ifBlank { selected?.description.orEmpty() }}. Analyze only the reported issue. Clearly separate confirmed, suspected, user-reported, and not verified findings. Recommend existing Royal Shield tools."
                     status = ResolutionStatus.ANALYZING
@@ -227,14 +231,11 @@ fun SolutionEngineResolutionScreen(
                     }
                 },
                 enabled = canAnalyze && status != ResolutionStatus.ANALYZING,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = Color.Black)
-            ) {
-                if (status == ResolutionStatus.ANALYZING) CircularProgressIndicator(Modifier.size(20.dp), color = Color.Black, strokeWidth = 2.dp)
-                else Icon(Icons.Default.AutoAwesome, null)
-                Spacer(Modifier.width(8.dp))
-                Text(if (status == ResolutionStatus.ANALYZING) "Analyzing..." else "Analyze Problem", fontWeight = FontWeight.Bold)
-            }
+                isLoading = status == ResolutionStatus.ANALYZING,
+                modifier = Modifier.fillMaxWidth(),
+                height = 54.dp,
+                style = RoyalGoldButtonStyle.PILL
+            )
 
             AnimatedVisibility(status == ResolutionStatus.ANALYZING) { AnalysisPipeline(stage) }
             result?.let { text ->
