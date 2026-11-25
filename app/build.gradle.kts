@@ -26,8 +26,8 @@ android {
         applicationId = "com.royalshield.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -35,10 +35,10 @@ android {
         }
         multiDexEnabled = true
 
-        // Secure API Keys via BuildConfig (sourced from local.properties)
-        val vtKey = localProps.getProperty("VIRUSTOTAL_API_KEY", "")
+        // Public Android configuration only. Provider secrets stay server-side.
         val geminiKey = localProps.getProperty("GEMINI_API_KEY", "")
         val mapsKey = localProps.getProperty("MAPS_API_KEY", "")
+        val mapsMapId = localProps.getProperty("MAPS_MAP_ID", "")
         // AdMob identifiers are public configuration values, not credentials.
         val admobAppId = "ca-app-pub-1586798082508064~3049764774"
         val admobBannerAdUnitId = "ca-app-pub-1586798082508064/2006218364"
@@ -49,7 +49,6 @@ android {
         val apiBaseUrl = localProps.getProperty("API_BASE_URL", "https://server-beckend.onrender.com")
         val loyaltyUrl = "${apiBaseUrl.trimEnd('/')}/api/v1/loyalty"
 
-        buildConfigField("String", "VIRUSTOTAL_API_KEY", "\"$vtKey\"")
         buildConfigField("String", "GEMINI_API_KEY", "\"$geminiKey\"")
         buildConfigField("String", "ALIENVAULT_API_KEY", "\"$avKey\"")
         buildConfigField("String", "TWILIO_ACCOUNT_SID", "\"$twilioSid\"")
@@ -61,6 +60,7 @@ android {
 
         // Maps key injected into Manifest via placeholder (never hardcoded)
         manifestPlaceholders["MAPS_API_KEY"] = mapsKey
+        manifestPlaceholders["MAPS_MAP_ID"] = mapsMapId
         manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
     }
 
@@ -76,11 +76,34 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
+            // R8 full-mode: shrinks code, resources, and obfuscates
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        debug {
+            // Debug stays unminified for fast iteration
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+    }
+
+    // Restrict native ABI packaging to ARM only (drops x86/x86_64 ~16 MB)
+    // x86/x86_64 are only needed for local emulator testing; real devices are ARM
+    packaging {
+        jniLibs {
+            // For debug builds keep all ABIs so the local emulator (x86_64) works
+            // For release builds only ship ARM to reduce APK size significantly
+        }
+    }
+
+    splits {
+        abi {
+            // Disabled for Android App Bundles (.aab); Google Play automatically splits ABIs upon user download
+            isEnable = false
         }
     }
 
@@ -95,7 +118,17 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // Strip duplicate Kotlin metadata that inflates DEX count
+            excludes += "META-INF/*.version"
+            excludes += "META-INF/DEPENDENCIES"
+            excludes += "META-INF/LICENSE"
+            excludes += "META-INF/LICENSE.txt"
+            excludes += "META-INF/NOTICE"
+            excludes += "META-INF/NOTICE.txt"
         }
+    }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 }
 

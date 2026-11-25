@@ -47,7 +47,7 @@ router.post('/chat', async (req, res) => {
 
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
-        const response = await axios.post(geminiUrl, {
+        const requestPayload = {
             contents,
             generationConfig: {
                 temperature: 0.7,
@@ -61,7 +61,15 @@ router.post('/chat', async (req, res) => {
                 { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
                 { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' }
             ]
-        }, {
+        };
+
+        if (req.body.systemInstruction && typeof req.body.systemInstruction === 'string') {
+            requestPayload.systemInstruction = {
+                parts: [{ text: req.body.systemInstruction }]
+            };
+        }
+
+        const response = await axios.post(geminiUrl, requestPayload, {
             headers: { 'Content-Type': 'application/json' },
             timeout: 30000
         });

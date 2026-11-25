@@ -17,7 +17,7 @@ backend/.env
 node_modules
 .dev-tools/
 Royaol Shield from linux/
-release/
+/release/
 google-services.json
 .venv/
 __pycache__/
@@ -69,6 +69,7 @@ royal_shield_backend_unified/**/__pycache__/
 royal_shield_backend_unified/**/*.pyc
 royal_shield_backend_unified/logs/
 *.zip
+*.rar
 RS ACTUALIZATEC/
 Royalshieldv2.0/
 ui-lab/
@@ -80,4 +81,3 @@ artifacts/
 nohup.out
 tokens
 skills-lock.json
-

@@ -17,15 +17,18 @@ import com.royalshield.app.BuildConfig
 object RiskApiClient {
     
     // Environment Configuration
-    private const val LOCALHOST_URL = "https://server-beckend.onrender.com/"  // Android emulator localhost
+    private const val LOCALHOST_URL = "http://10.0.2.2:8000/"  // Android emulator localhost
     
     // Use Render URL from BuildConfig if available, otherwise local
     val BASE_URL = if (BuildConfig.DEBUG) {
         LOCALHOST_URL 
     } else {
-        // In production, this should be set in local.properties -> build.gradle
-        // We fallback to a placeholder if not defined
-        "https://server-beckend.onrender.com/"
+        val configured = BuildConfig.API_BASE_URL
+        if (configured.isNotBlank()) {
+            if (configured.endsWith("/")) configured else "$configured/"
+        } else {
+            "https://server-beckend.onrender.com/"
+        }
     }
     
     /**

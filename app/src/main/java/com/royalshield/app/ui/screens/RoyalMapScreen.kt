@@ -2,6 +2,12 @@
 
 package com.royalshield.app.ui.screens
 
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -1004,24 +1010,57 @@ private fun RoyalMapTabs(selectedTab: RoyalMapTab, onTabSelected: (RoyalMapTab) 
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(RoyalMapTab.values().toList()) { tab ->
             val selected = tab == selectedTab
-            val label = when (tab) {
-                RoyalMapTab.CONTROL -> "Control"
-                RoyalMapTab.REMINDERS -> "Reminders"
-                RoyalMapTab.SAFE -> "Safe Zones"
-                RoyalMapTab.HISTORY -> "GPS History"
+            val (label, icon) = when (tab) {
+                RoyalMapTab.CONTROL -> Pair("Control", Icons.Default.Tune)
+                RoyalMapTab.REMINDERS -> Pair("Reminders", Icons.Default.Notifications)
+                RoyalMapTab.SAFE -> Pair("Safe Zones", Icons.Default.Shield)
+                RoyalMapTab.HISTORY -> Pair("GPS History", Icons.Default.History)
             }
-            Text(
-                text = label,
-                color = if (selected) Color.Black else Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+            val shape = RoundedCornerShape(18.dp)
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (selected) RoyalGold else MapPanel)
-                    .border(1.dp, RoyalGold.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-                    .clickable { onTabSelected(tab) }
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
-            )
+                    .height(36.dp)
+                    .clip(shape)
+                    .then(
+                        if (!selected) {
+                            Modifier
+                                .background(MapPanel)
+                                .border(1.dp, RoyalGold.copy(alpha = 0.35f), shape)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clickable { onTabSelected(tab) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Image(
+                        painter = painterResource(id = R.drawable.btn_gold_style),
+                        contentDescription = label,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.matchParentSize()
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (selected) Color.Black else RoyalGold,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = label,
+                        color = if (selected) Color.Black else Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
     }
 }
@@ -1307,21 +1346,39 @@ private fun RoyalMapSheet(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun ControlAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Column(
+    val shape = RoundedCornerShape(16.dp)
+    Box(
         modifier = modifier
             .height(58.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (active) Brush.horizontalGradient(listOf(RoyalGold, Color(0xFFE5C158)))
-                else Brush.linearGradient(listOf(Color(0xFF16181F), Color(0xFF0D0E12)))
+            .clip(shape)
+            .then(
+                if (!active) {
+                    Modifier
+                        .background(Brush.linearGradient(listOf(Color(0xFF16181F), Color(0xFF0D0E12))))
+                        .border(1.dp, RoyalGold.copy(alpha = 0.35f), shape)
+                } else {
+                    Modifier
+                }
             )
-            .border(1.dp, if (active) RoyalGold else RoyalGold.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
             .clickable { onClick() },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = if (active) Color.Black else RoyalGold, modifier = Modifier.size(18.dp))
-        Text(label, color = if (active) Color.Black else Color(0xFFF0EAD6), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        if (active) {
+            Image(
+                painter = painterResource(id = R.drawable.btn_gold_style),
+                contentDescription = label,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, null, tint = if (active) Color.Black else RoyalGold, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(label, color = if (active) Color.Black else Color(0xFFF0EAD6), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

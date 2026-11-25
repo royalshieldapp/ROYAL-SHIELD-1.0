@@ -1,5 +1,7 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.components.RoyalGoldButton
+import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -826,16 +828,14 @@ fun SolutionEngineScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Button(
+                        RoyalGoldButton(
+                            text = "View ${selectedNode.name} Details",
+                            icon = Icons.Default.AutoAwesome,
                             onClick = { showSubFlowDialog = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = CyberCyan),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.AutoAwesome, null, tint = Color.Black)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("View ${selectedNode.name} Details", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
+                            modifier = Modifier.fillMaxWidth(),
+                            height = 46.dp,
+                            style = RoyalGoldButtonStyle.PILL
+                        )
                     }
                 }
             }

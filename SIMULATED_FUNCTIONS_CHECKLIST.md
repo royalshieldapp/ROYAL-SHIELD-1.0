@@ -35,13 +35,19 @@ Estado:
   - Implementado: autenticación Firebase, verificación server-side con Google Play, persistencia del hash del token y concesión Android solo tras respuesta verificada.
   - Pendiente de validación: configurar `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` en Render, desplegar, confirmar IDs activos y ejecutar compra/restauración/cancelación con una build de Internal testing. No se considera una compra E2E verificada todavía.
 
-- [ ] Policy Manager inicia con `getSamplePolicies()`.
+-> [x] Policy Manager inicia con persistencia real y sin datos mock.
   - Archivo: `app/src/main/java/com/royalshield/app/ui/screens/PolicyManagerScreen.kt`.
-  - Meta: persistir politicas creadas y aplicar reglas reales.
+  - Implementado: persistencia con SharedPreferences, limpieza de samples legacy (`removeLegacySamplePolicies`) y arranque por defecto vacío (`defaultSecurityPolicies()`).
 
-- [ ] Reports Center inicia con `loadSampleReports()`.
+-> [x] Reports Center genera PDFs reales y persiste historial.
   - Archivo: `app/src/main/java/com/royalshield/app/ui/screens/ReportsCenterScreen.kt`.
-  - Meta: generar reportes desde scans/eventos reales.
+  - Implementado: renderizado PDF con `PdfDocument`, persistencia con SharedPreferences y filtrado de sample reports hardcodeados (`removeLegacySampleReports`).
+
+-> [x] Solution Engine y AiManager operan fail-closed sin resultados sintéticos ni "100% nominal".
+  - Archivos: `app/src/main/java/com/royalshield/app/ui/screens/SolutionEngineScreen.kt`, `app/src/main/java/com/royalshield/app/managers/AiManager.kt`.
+  - Tests: `SolutionEngineTruthfulnessTest.kt`, `AiManagerTruthfulnessTest.kt`.
+  - Revisión 2026-10-23: Solution Engine presenta todos los nodos/subnodos como `UNAVAILABLE`; escaneo, reparación y flujo en vivo quedan deshabilitados mientras no exista telemetría verificada. `AiManager.simulateThreatAnalysis()` sigue declarado pero no tiene llamadas encontradas; su eliminación y auditoría de los fallbacks de Script Lab quedan pendientes de una revisión separada.
+  - Implementado: `solutionEngineUnavailablePresentation()` y `unavailableAiResult()` sin resultados falsos de seguridad.
 
 -> [x] Voice scam screen incrementa amenazas con random.
   - Archivo: `app/src/main/java/com/royalshield/app/ui/screens/VoiceScamScreen.kt`.

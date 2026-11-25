@@ -38,6 +38,10 @@ for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
 @rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
 set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
 
+@rem Use a stable short path for JDK Unix-domain sockets on Windows. The user
+@rem profile temp path can make Java NIO fail before Gradle connects to its daemon.
+set "JAVA_TOOL_OPTIONS=%JAVA_TOOL_OPTIONS% -Djdk.net.unixdomain.tmpdir=%SystemRoot%\Temp"
+
 @rem Find java.exe
 if defined JAVA_HOME goto findJavaFromJavaHome
 

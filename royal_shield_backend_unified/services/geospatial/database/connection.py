@@ -29,12 +29,16 @@ else:
         }
     )
 
+from pathlib import Path
+BACKEND_DIR = Path(__file__).resolve().parents[3]
+FALLBACK_DB_PATH = BACKEND_DIR / "dev.db"
+
 # SQLAlchemy engine
 try:
     engine = create_engine(database_url, **engine_kwargs)
 except (ImportError, ModuleNotFoundError) as err:
     logger.warning("Database driver for %s not available (%s). Falling back to SQLite.", database_url, err)
-    database_url = "sqlite:///./dev.db"
+    database_url = f"sqlite:///{FALLBACK_DB_PATH.as_posix()}"
     engine_kwargs = {"connect_args": {"check_same_thread": False}, "pool_pre_ping": True}
     engine = create_engine(database_url, **engine_kwargs)
 
@@ -96,8 +100,8 @@ def init_db():
         Base.metadata.create_all(bind=engine)
         logger.info("Database initialized successfully")
     except Exception as e:
-        logger.warning("Primary database connection failed (%s). Falling back to SQLite dev.db.", e)
-        engine = create_engine("sqlite:///./dev.db", connect_args={"check_same_thread": False}, pool_pre_ping=True)
+        logger.warning("Primary database connection failed (%s). Falling back to SQLite dev.db at %s.", e, FALLBACK_DB_PATH)
+        engine = create_engine(f"sqlite:///{FALLBACK_DB_PATH.as_posix()}", connect_args={"check_same_thread": False}, pool_pre_ping=True)
         SessionLocal.configure(bind=engine)
         Base.metadata.create_all(bind=engine)
         logger.info("SQLite fallback database initialized successfully")

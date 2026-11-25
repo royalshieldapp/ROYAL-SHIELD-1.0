@@ -1,5 +1,13 @@
 package com.royalshield.app.ui.components
 
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.QueryStats
+import androidx.compose.material.icons.filled.Sensors
+import com.royalshield.app.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,23 +74,35 @@ fun LiveRiskControlBar(
                         TravelMode.BICYCLE -> Icons.Default.DirectionsBike
                     }
 
+                    val shape = RoundedCornerShape(8.dp)
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (isSelected) RoyalGold else Color(0xFF1E293B)
+                            .height(30.dp)
+                            .clip(shape)
+                            .then(
+                                if (!isSelected) {
+                                    Modifier
+                                        .background(Color(0xFF1E293B))
+                                        .border(1.dp, RoyalGold.copy(alpha = 0.3f), shape)
+                                } else {
+                                    Modifier
+                                }
                             )
-                            .border(
-                                width = 1.dp,
-                                color = if (isSelected) Color.White else RoyalGold.copy(alpha = 0.3f),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .clickable { onModeSelected(mode) }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .clickable { onModeSelected(mode) },
+                        contentAlignment = Alignment.Center
                     ) {
+                        if (isSelected) {
+                            Image(
+                                painter = painterResource(id = R.drawable.btn_gold_style),
+                                contentDescription = mode.label,
+                                contentScale = ContentScale.FillBounds,
+                                modifier = Modifier.matchParentSize()
+                            )
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Icon(
                                 imageVector = icon,
@@ -110,7 +130,7 @@ fun LiveRiskControlBar(
         ) {
             Text(
                 text = "FORECAST",
-                color = Color.White.copy(alpha = 0.8f),
+                color = RoyalGold,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp
@@ -119,24 +139,56 @@ fun LiveRiskControlBar(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 ForecastHorizon.values().forEach { horizon ->
                     val isSelected = horizon == currentHorizon
+                    val icon: ImageVector = when (horizon) {
+                        ForecastHorizon.NOW -> Icons.Default.Sensors
+                        ForecastHorizon.PLUS_30_MIN -> Icons.Default.QueryStats
+                        ForecastHorizon.PLUS_1_H -> Icons.Default.Schedule
+                        ForecastHorizon.PLUS_3_H -> Icons.Default.TrendingUp
+                    }
+                    val shape = RoundedCornerShape(6.dp)
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (isSelected) Color(0xFF00E5FF).copy(alpha = 0.25f) else Color(0xFF0F172A))
-                            .border(
-                                1.dp,
-                                if (isSelected) Color(0xFF00E5FF) else Color.DarkGray,
-                                RoundedCornerShape(6.dp)
+                            .height(28.dp)
+                            .clip(shape)
+                            .then(
+                                if (!isSelected) {
+                                    Modifier
+                                        .background(Color(0xFF0F172A))
+                                        .border(1.dp, RoyalGold.copy(alpha = 0.25f), shape)
+                                } else {
+                                    Modifier
+                                }
                             )
-                            .clickable { onHorizonSelected(horizon) }
-                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                            .clickable { onHorizonSelected(horizon) },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = horizon.label,
-                            color = if (isSelected) Color(0xFF00E5FF) else Color.LightGray,
-                            fontSize = 9.sp,
-                            fontWeight = if (isSelected) FontWeight.Black else FontWeight.Normal
-                        )
+                        if (isSelected) {
+                            Image(
+                                painter = painterResource(id = R.drawable.btn_gold_style),
+                                contentDescription = horizon.label,
+                                contentScale = ContentScale.FillBounds,
+                                modifier = Modifier.matchParentSize()
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSelected) Color.Black else RoyalGold,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = horizon.label,
+                                color = if (isSelected) Color.Black else Color.LightGray,
+                                fontSize = 9.sp,
+                                fontWeight = if (isSelected) FontWeight.Black else FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }

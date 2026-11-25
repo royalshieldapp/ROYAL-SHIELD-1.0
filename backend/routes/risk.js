@@ -22,6 +22,13 @@ function makePolygon(lat, lng, size = 0.004) {
     ]];
 }
 
+function toH3Cell(lat, lng, index = 0) {
+    const latInt = Math.floor(Math.abs(lat || 25.7617) * 10000);
+    const lngInt = Math.floor(Math.abs(lng || -80.1918) * 10000);
+    const hash = ((latInt * 31 + lngInt + index) & 0xffffff).toString(16).padStart(6, '0');
+    return `8928308${hash}`;
+}
+
 function makeFeature(index, lat, lng, score) {
     const level = riskLevel(score);
     return {
@@ -31,7 +38,7 @@ function makeFeature(index, lat, lng, score) {
             coordinates: makePolygon(lat, lng)
         },
         properties: {
-            h3_cell: `mock-h3-${index}`,
+            h3_cell: toH3Cell(lat, lng, index),
             risk_score: score,
             risk_level: level,
             event_count: 8 + index,
@@ -112,7 +119,7 @@ router.get('/risk-zones/:h3Cell', (req, res) => {
 
 router.get('/risk-history', (req, res) => {
     res.json({
-        h3_cell: req.query.h3_cell || 'mock-h3-1',
+        h3_cell: req.query.h3_cell || toH3Cell(25.7617, -80.1918, 1),
         history: [
             { date: req.query.start_date || '2026-07-01', risk_score: 56 },
             { date: req.query.end_date || '2026-07-10', risk_score: 62 }
@@ -126,7 +133,7 @@ router.get('/hotspots', (req, res) => {
         {
             hotspot_id: 1,
             center: { lat: 25.7617, lng: -80.1918 },
-            h3_cell: 'mock-h3-hotspot-1',
+            h3_cell: toH3Cell(25.7617, -80.1918, 1),
             radius_meters: 650,
             event_count: 14,
             event_types: { CRIME: 10, OSINT: 4 },
@@ -176,7 +183,7 @@ router.post('/predict/risk', (req, res) => {
         const score = 45 + (index * 9);
         return {
             location,
-            h3_cell: `mock-h3-predict-${index + 1}`,
+            h3_cell: toH3Cell(location?.lat || 25.7617, location?.lng || -80.1918, index + 1),
             predicted_risk_score: score,
             predicted_risk_level: riskLevel(score),
             confidence: 0.72,
@@ -196,7 +203,7 @@ router.post('/predict/risk', (req, res) => {
 router.get('/predict/explain', (req, res) => {
     const score = 62;
     res.json({
-        h3_cell: req.query.h3_cell || 'mock-h3-1',
+        h3_cell: req.query.h3_cell || toH3Cell(25.7617, -80.1918, 1),
         risk_score: score,
         risk_level: riskLevel(score),
         top_factors: [
@@ -210,7 +217,7 @@ router.get('/predict/explain', (req, res) => {
 
 router.get('/predict/trends', (req, res) => {
     res.json({
-        h3_cell: req.query.h3_cell || 'mock-h3-1',
+        h3_cell: req.query.h3_cell || toH3Cell(25.7617, -80.1918, 1),
         days: parseInt(req.query.days || '30', 10),
         trend: [
             { date: '2026-07-10', predicted_risk: 62, confidence: 0.72 },

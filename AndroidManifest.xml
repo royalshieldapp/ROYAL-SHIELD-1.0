@@ -56,7 +56,7 @@
 
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyBGWM1UTH4fj4OrF0aSpCnUUcpMQthUhR4" />
+            android:value="${MAPS_API_KEY}" />
 
 
         <!-- Main Activity (LAUNCHER) -->
