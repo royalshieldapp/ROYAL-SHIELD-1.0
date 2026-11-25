@@ -1,14 +1,41 @@
 # ROYAL SHIELD — RESUMEN DE SESIÓN Y ESTADO PARA MAÑANA
 
-**Fecha de Cierre:** 23 de Noviembre de 2026 (00:05)  
-**Versión de Entrega:** **v1.4 (versionCode: 5)**  
+**Fecha de Cierre:** 25 de Noviembre de 2026 (18:15)  
+**Versión de Entrega:** **v1.4 (versionCode: 6)**  
+**Google Play Billing:** **v8.0.0 (`com.android.billingclient:billing-ktx:8.0.0`)**  
 **Estado General:** 🟢 **100% COMPLETADO, VERIFICADO EN VIVO Y LISTO PARA GOOGLE PLAY CONSOLE**  
 
 ---
 
 ## 1. HITOS COMPLETADOS EN ESTA SESIÓN
 
-1. **Resolución y Verificación de Extremo a Extremo de Forecast Engine:**
+1. **Actualización a Google Play Billing 8.0.0 (Requisito Google Play 2026):**
+   - Actualizada dependencia de `billing-ktx:6.1.0` a `billing-ktx:8.0.0` en `app/build.gradle.kts`.
+   - Adaptada inicialización de `BillingClient` con `PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()` en `BillingManager.kt` y `BillingRepository.kt`.
+   - Adaptado callback de consulta de productos a `QueryProductDetailsResult` y `queryProductDetailsResult.productDetailsList`.
+   - Verificado que **PayPal NO es un método de pago**: en el código, PayPal está confinado exclusivamente a `PhishingDetectionService.kt` como marca protegida para detectar dominios falsos y páginas spoofing.
+
+2. **Verificación de Compra de Prueba (PlayBilling8PurchaseTest):**
+   - Creada suite unitaria `PlayBilling8PurchaseTest.kt` validando:
+     - Inicialización de parámetros de compras pendientes en Play Billing 8.
+     - Manejo de confirmación y subida de nivel de suscripción (ej. `SubscriptionTier.GOLD`) con verificación de firma y token de compra.
+     - Rechazo estricto ante licencias o firmas alteradas.
+     - Aislamiento completo de PayPal (sin pasarelas, SDKs ni intents de pago externos).
+   - Resultado: Todos los tests pasaron (`BUILD SUCCESSFUL`).
+
+3. **Rebuild Completo de Producción (versionCode 6):**
+   - **`versionCode = 6`**
+   - **`versionName = "1.4"`**
+   - **Android App Bundle (.aab):**
+     - Ruta: `app/build/outputs/bundle/release/app-release.aab` (91.36 MB)
+     - Firmado con `royal_shield.jks`.
+   - **Release APK (.apk):**
+     - Ruta: `app/build/outputs/apk/release/app-release.apk` (122.60 MB)
+     - Firmado con Esquema v2 válido (verificado con `apksigner`).
+   - **Mapping ProGuard/R8:**
+     - Ofuscación y reducción completa activada.
+
+4. **Resolución de Forecast Engine y Botones Dorados:**
    - Corregido `RiskApiClient.kt` para apuntar al backend local (`http://10.0.2.2:8000/`) y soportar URL configurable por `BuildConfig.API_BASE_URL`.
    - Backend FastAPI unificado corriendo con base de datos SQLite durable (`dev.db`) con 1,112 observaciones reales y modelo XGBoost activo (`forecast-20261112T031311Z`).
    - Verificado en emulador: cabecera del mapa en vivo `ROYAL MAP PRO`, polígonos hexagonales H3 mostrados sobre Miami, y selección de zonas con 9 señales verificadas.

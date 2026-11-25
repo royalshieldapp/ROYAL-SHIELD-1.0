@@ -26,7 +26,7 @@ android {
         applicationId = "com.royalshield.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 5
+        versionCode = 6
         versionName = "1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -171,7 +171,7 @@ dependencies {
     implementation("com.google.firebase:firebase-ai")
     
     // Billing
-    implementation("com.android.billingclient:billing-ktx:6.1.0")
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
     implementation("io.coil-kt:coil-compose:2.6.0")
     
     // Google Play Services Location para GPS

@@ -1,7 +1,7 @@
 # GOOGLE PLAY PERMISSIONS DECLARATION & COMPLIANCE DOSSIER
 **App Name:** Royal Shield  
 **Package Name:** `com.royalshield.app`  
-**Current Release Version:** 1.4 (`versionCode: 5`)  
+**Current Release Version:** 1.4 (`versionCode: 6`)  
 **Target SDK:** 35 (Android 15)  
 **Min SDK:** 26 (Android 8.0 Oreo)  
 **Date of Audit & Certification:** November 2026  
@@ -238,8 +238,9 @@ Google Play requires video links demonstrating sensitive permissions in action.
 ```yaml
 system: Royal Shield Security & Compliance Architecture
 package: com.royalshield.app
-version_code: 5
+version_code: 6
 version_name: "1.4"
+play_billing_version: "8.0.0"
 target_sdk: 35
 permissions_total: 29
 core_modules:
