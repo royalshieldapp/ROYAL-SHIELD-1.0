@@ -1,7 +1,7 @@
 # ROYAL SHIELD — RESUMEN DE SESIÓN Y ESTADO PARA MAÑANA
 
-**Fecha de Cierre:** 25 de Noviembre de 2026 (18:15)  
-**Versión de Entrega:** **v1.4 (versionCode: 6)**  
+**Fecha de Cierre:** 25 de Noviembre de 2026 (21:05)  
+**Versión de Entrega:** **v1.5 (versionCode: 7)**  
 **Google Play Billing:** **v8.0.0 (`com.android.billingclient:billing-ktx:8.0.0`)**  
 **Estado General:** 🟢 **100% COMPLETADO, VERIFICADO EN VIVO Y LISTO PARA GOOGLE PLAY CONSOLE**  
 
@@ -9,13 +9,19 @@
 
 ## 1. HITOS COMPLETADOS EN ESTA SESIÓN
 
-1. **Actualización a Google Play Billing 8.0.0 (Requisito Google Play 2026):**
+1. **Resolución de Conflicto de Versión en Google Play Console:**
+   - Detectado error en Play Console: *"Version code 6 has already been used. Try another version code."*
+   - Incrementado `versionCode` a **`7`** y `versionName` a **`"1.5"`** en `app/build.gradle.kts`.
+   - Recompilado y reempaquetado el Android App Bundle (.aab) oficial.
+   - Verificado con `aapt`: `package: name='com.royalshield.app' versionCode='7' versionName='1.5'`.
+
+2. **Actualización a Google Play Billing 8.0.0 (Requisito Google Play 2026):**
    - Actualizada dependencia de `billing-ktx:6.1.0` a `billing-ktx:8.0.0` en `app/build.gradle.kts`.
    - Adaptada inicialización de `BillingClient` con `PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()` en `BillingManager.kt` y `BillingRepository.kt`.
    - Adaptado callback de consulta de productos a `QueryProductDetailsResult` y `queryProductDetailsResult.productDetailsList`.
    - Verificado que **PayPal NO es un método de pago**: en el código, PayPal está confinado exclusivamente a `PhishingDetectionService.kt` como marca protegida para detectar dominios falsos y páginas spoofing.
 
-2. **Verificación de Compra de Prueba (PlayBilling8PurchaseTest):**
+3. **Verificación de Compra de Prueba (PlayBilling8PurchaseTest):**
    - Creada suite unitaria `PlayBilling8PurchaseTest.kt` validando:
      - Inicialización de parámetros de compras pendientes en Play Billing 8.
      - Manejo de confirmación y subida de nivel de suscripción (ej. `SubscriptionTier.GOLD`) con verificación de firma y token de compra.
@@ -23,9 +29,9 @@
      - Aislamiento completo de PayPal (sin pasarelas, SDKs ni intents de pago externos).
    - Resultado: Todos los tests pasaron (`BUILD SUCCESSFUL`).
 
-3. **Rebuild Completo de Producción (versionCode 6):**
-   - **`versionCode = 6`**
-   - **`versionName = "1.4"`**
+4. **Rebuild Completo de Producción (versionCode 7):**
+   - **`versionCode = 7`**
+   - **`versionName = "1.5"`**
    - **Android App Bundle (.aab):**
      - Ruta: `app/build/outputs/bundle/release/app-release.aab` (91.36 MB)
      - Firmado con `royal_shield.jks`.
