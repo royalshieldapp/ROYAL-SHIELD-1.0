@@ -114,6 +114,8 @@ fun RoyalMapScreen(
     var showProtest by remember { mutableStateOf(true) }
     var showTheft by remember { mutableStateOf(true) }
     var showCyber by remember { mutableStateOf(true) }
+    var follow3D by remember { mutableStateOf(false) }
+    var liveFix by remember { mutableStateOf<android.location.Location?>(null) }
     var is3D by remember { mutableStateOf(false) }
     var isDarkMode by remember { mutableStateOf(true) }
     var isGoogleMapLoaded by remember { mutableStateOf(false) }
@@ -205,8 +207,26 @@ fun RoyalMapScreen(
             Toast.LENGTH_SHORT
         ).show()
     }
+    val following = follow3D && hasLocationPermission && isSystemLocationEnabled
+    val followFix = liveFix.takeIf { following }
+    val followIcon = remember(context, isGoogleMapLoaded) {
+        if (isGoogleMapLoaded) bitmapDescriptorFromDrawable(context, R.drawable.ic_map_nav_arrow_3d, 46)
+        else null
+    }
+    LaunchedEffect(isGoogleMapLoaded, followFix) {
+        if (!isGoogleMapLoaded || followFix == null) return@LaunchedEffect
+        val camera = CameraPosition.Builder(cameraPositionState.position)
+            .target(LatLng(followFix.latitude, followFix.longitude))
+            .zoom(19f)
+            .tilt(55f)
+            .bearing(if (followFix.hasBearing()) followFix.bearing else cameraPositionState.position.bearing)
+            .build()
+        cameraPositionState.animate(CameraUpdateFactory.newCameraPosition(camera), 600)
+    }
+
     LaunchedEffect(centerRequest) {
         centerRequest?.let {
+            follow3D = false
             cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(it, 16f), 700)
             trackingVm.consumeCenterRequest()
         }
@@ -254,6 +274,7 @@ fun RoyalMapScreen(
                 override fun onLocationResult(result: LocationResult) {
                     result.lastLocation?.let { loc ->
                         val latLng = LatLng(loc.latitude, loc.longitude)
+                        liveFix = loc
                         currentLocation = latLng
                         lastGpsUpdate = java.text.SimpleDateFormat("HH:mm:ss", Locale.getDefault())
                             .format(java.util.Date())
@@ -274,10 +295,10 @@ fun RoyalMapScreen(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
             properties = MapProperties(
-                isMyLocationEnabled = hasLocationPermission && isSystemLocationEnabled,
+                isMyLocationEnabled = hasLocationPermission && isSystemLocationEnabled && followFix == null,
                 mapStyleOptions = mapStyle,
                 mapType = MapType.NORMAL,
-                isBuildingEnabled = is3D
+                isBuildingEnabled = is3D || following
             ),
             uiSettings = MapUiSettings(
                 zoomControlsEnabled = false,
@@ -512,13 +533,16 @@ fun RoyalMapScreen(
                 Polyline(points = gpsPoints.reversed(), color = MapGreen.copy(alpha = 0.72f), width = 5f)
             }
 
-            trackingState.navRoute?.let { route ->
-                Polyline(points = route.waypoints, color = MapCyan, width = 7f)
+            if (followFix != null && followIcon != null) {
+                val target = LatLng(followFix.latitude, followFix.longitude)
+                val marker = remember { MarkerState(target) }
+                SideEffect { marker.position = target }
                 Marker(
-                    state = MarkerState(route.destination),
-                    title = route.destinationName,
-                    snippet = "${route.etaMinutes} min",
-                    icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE)
+                    state = marker,
+                    title = "Current GPS position",
+                    icon = followIcon,
+                    anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
+                    zIndex = 10f
                 )
             }
         }
@@ -527,6 +551,7 @@ fun RoyalMapScreen(
             onBack = onBack,
             onOpenAgent = { showAgentDialog = true },
             onCenter = {
+                follow3D = false
                 val target = currentLocation ?: trackingState.child?.latLng ?: defaultCenter
                 scope.launch { cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(target, 16f), 600) }
             },
@@ -652,9 +677,24 @@ fun RoyalMapScreen(
             AnimatedVisibility(visible = selectedTab == RoyalMapTab.CONTROL, enter = fadeIn(), exit = fadeOut()) {
                 RoyalMapControlPanel(
                     trackingState = trackingState,
-                    onLive = { trackingVm.switchMode(TrackingMode.LIVE) },
-                    onNav = { trackingVm.switchMode(TrackingMode.NAV) },
+                    onLive = {
+                        follow3D = false
+                        trackingVm.switchMode(TrackingMode.LIVE)
+                    },
+                    isFollowing = following,
+                    onFollow = {
+                        if (hasLocationPermission && isSystemLocationEnabled) {
+                            follow3D = !follow3D
+                            if (follow3D) trackingVm.switchMode(TrackingMode.LIVE)
+                            if (follow3D && liveFix == null) {
+                                Toast.makeText(context, "Waiting for GPS position", Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            Toast.makeText(context, "Enable location to follow your position", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onHistory = {
+                        follow3D = false
                         trackingVm.switchMode(TrackingMode.HISTORY)
                         showTimeline = true
                     },
@@ -664,6 +704,7 @@ fun RoyalMapScreen(
                     onRefresh = { trackingVm.refreshChildLocation() },
                     is3D = is3D,
                     onToggle3D = {
+                        follow3D = false
                         is3D = !is3D
                         val target = CameraPosition.Builder(cameraPositionState.position)
                             .tilt(if (is3D) 55f else 0f)
@@ -692,6 +733,7 @@ fun RoyalMapScreen(
                     onAdd = { showAddReminder = true },
                     onDirections = { reminder ->
                         // Native camera animation — no external intent, user stays in Royal Shield
+                        follow3D = false
                         val dest = LatLng(reminder.lat, reminder.lon)
                         riskVm.setDestination(dest, reminder.name)
                         scope.launch {
@@ -1171,7 +1213,8 @@ private fun SignalLayerChip(
 private fun RoyalMapControlPanel(
     trackingState: com.royalshield.app.features.trackingshield.data.TrackingUiState,
     onLive: () -> Unit,
-    onNav: () -> Unit,
+    isFollowing: Boolean,
+    onFollow: () -> Unit,
     onHistory: () -> Unit,
     onZones: () -> Unit,
     onPanel: () -> Unit,
@@ -1184,8 +1227,8 @@ private fun RoyalMapControlPanel(
 ) {
     RoyalMapSheet {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ControlAction("Live", Icons.Default.Radar, trackingState.mode == TrackingMode.LIVE, Modifier.weight(1f), onLive)
-            ControlAction("Nav", Icons.Default.Route, trackingState.mode == TrackingMode.NAV, Modifier.weight(1f), onNav)
+            ControlAction("Live", Icons.Default.Radar, !isFollowing && trackingState.mode == TrackingMode.LIVE, Modifier.weight(1f), onLive)
+            ControlAction("Follow 3D", Icons.Default.Navigation, isFollowing, Modifier.weight(1f), onFollow)
             ControlAction("History", Icons.Default.Timeline, trackingState.mode == TrackingMode.HISTORY, Modifier.weight(1f), onHistory)
         }
         Spacer(Modifier.height(10.dp))
