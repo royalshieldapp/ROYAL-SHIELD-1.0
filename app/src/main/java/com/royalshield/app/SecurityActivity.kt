@@ -96,7 +96,29 @@ fun SecurityDashboard() {
     var scanProgress by remember { mutableFloatStateOf(0f) }
     var currentScannedApp by remember { mutableStateOf("Initializing...") }
     var threatsFound by remember { mutableIntStateOf(0) }
-    val scanLogs = remember { mutableStateListOf<ScanLog>() }
+    val scanHistory = remember(context) {
+        context.getSharedPreferences("device_scan_history", android.content.Context.MODE_PRIVATE)
+    }
+    val scanLogs = remember(scanHistory) {
+        val saved = scanHistory.getString("entries", null)
+        val entries = runCatching { org.json.JSONArray(saved ?: "[]") }
+            .getOrElse { org.json.JSONArray() }
+        mutableStateListOf<ScanLog>().apply {
+            for (index in 0 until entries.length()) {
+                val entry = entries.optJSONObject(index) ?: continue
+                add(ScanLog(entry.optString("timestamp"), entry.optString("result")))
+            }
+        }
+    }
+    fun recordScan(timestamp: String, result: String) {
+        scanLogs.add(0, ScanLog(timestamp, result))
+        if (scanLogs.size > 50) scanLogs.removeAt(scanLogs.lastIndex)
+        val entries = org.json.JSONArray()
+        scanLogs.forEach { log ->
+            entries.put(org.json.JSONObject().put("timestamp", log.timestamp).put("result", log.result))
+        }
+        scanHistory.edit().putString("entries", entries.toString()).apply()
+    }
 
     val isArmed = PreferencesManager.isSystemArmed()
     val infiniteTransition = rememberInfiniteTransition(label = "protection_pulse")
@@ -416,7 +438,7 @@ fun SecurityDashboard() {
                                                 protectionStatus = "SAFE"
                                                 isScanning = false
                                                 val timestamp = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-                                                scanLogs.add(0, ScanLog(timestamp, "Clean"))
+                                                recordScan(timestamp, "No apps available to review")
                                             }
                                             return@launch
                                         }
@@ -461,8 +483,12 @@ fun SecurityDashboard() {
                                             scanProgress = 0f
                                             
                                             val timestamp = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-                                            val resultStr = if (threatsFound > 0) "$threatsFound Threats" else "Clean"
-                                            scanLogs.add(0, ScanLog(timestamp, resultStr))
+                                            val result = if (threatsFound > 0) {
+                                                "Apps flagged for permission review: $threatsFound"
+                                            } else {
+                                                "No apps flagged by the permission check"
+                                            }
+                                            recordScan(timestamp, result)
                                             
                                             if (threatsFound > 0) {
                                                 Toast.makeText(context, "$threatsFound suspicious apps found!", Toast.LENGTH_LONG).show()
@@ -475,36 +501,21 @@ fun SecurityDashboard() {
                             }
                         )
 
-                        // Scan History & Last Scan Display
-                        if (scanLogs.isNotEmpty()) {
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.1f), thickness = 1.dp)
-                            
-                            // Last Scan Highlight
-                            Text(
-                                text = "LAST SCAN: ${scanLogs.first().timestamp}", 
-                                color = NeonGoldTheme.accent, 
-                                fontWeight = FontWeight.Bold, 
-                                fontSize = 12.sp,
-                                letterSpacing = 1.sp
-                            )
-                            
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text("HISTORY LOGS", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
 
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                scanLogs.take(5).forEach { log ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Info, null, tint = Color.Gray, modifier = Modifier.size(12.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "${log.timestamp} - ${log.result}",
-                                            color = if (log.result.contains("Threat")) NeonGoldTheme.danger else Color.Gray,
-                                            fontSize = 12.sp,
-                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-                                        )
-                                    }
-                                }
-                            }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Device scan history", color = NeonGoldTheme.accent, fontWeight = FontWeight.Bold)
+                    if (scanLogs.isEmpty()) {
+                        Text("No device scans recorded yet.", color = Color.LightGray)
+                    } else {
+                        scanLogs.forEach { log ->
+                            Text(log.result, color = Color.White)
+                            Text(log.timestamp, color = Color.LightGray, fontSize = 12.sp)
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
                         }
                     }
                 }
