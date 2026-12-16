@@ -84,7 +84,6 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
     }
 
     val connectivity = remember { listOf(
-        NetworkTool("Health check", "Connection & validation", Icons.Default.HealthAndSafety, NetworkAction.HEALTH),
         NetworkTool("Speed test", "Download, upload & ping", Icons.Default.Speed, NetworkAction.SPEED),
         NetworkTool("DNS benchmark", "Compare three providers", Icons.Default.Dns, NetworkAction.DNS_BENCHMARK),
         NetworkTool("TCP ping", "Response time", Icons.Default.NetworkPing, NetworkAction.PING),
@@ -117,6 +116,26 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
                     Text("ROYAL SHIELD", fontFamily = RoyalText, color = Color(0xFFE9C577), fontSize = 10.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
                     Text("NETWORK TOOLKIT", fontFamily = RoyalText, color = RoyalGold, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 }
+            }
+            val health by vm.health.collectAsState()
+            LaunchedEffect(vm) { vm.refreshHealth() }
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(18.dp)).background(Color(0xED14120C))
+                    .clickable(enabled = !state.isRunning) { vm.runHealthCheck() }.padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("HEALTH CHECK", color = RoyalGold, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(15.dp))
+                    .background(Color(0xFF403925)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.align(Alignment.CenterStart).fillMaxHeight()
+                        .fillMaxWidth((health ?: 0) / 100f).background(RoyalGold))
+                    Text(health?.let { "$it%" } ?: "Unavailable",
+                        modifier = Modifier.background(Color(0xEF14120C), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp), color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                Text("Internet capability + Android validation · Tap to refresh", color = Color.LightGray, fontSize = 11.sp)
             }
             ToolSection("CONNECTIVITY", connectivity, columns, state.isRunning) { action ->
                 when (action) {

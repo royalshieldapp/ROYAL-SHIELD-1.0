@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.system.measureTimeMillis
 
-data class NetworkToolResult(val title: String, val lines: List<String>, val success: Boolean)
+data class NetworkToolResult(val title: String, val lines: List<String>, val success: Boolean, val healthPercent: Int? = null)
 
 private object NetworkDiagnosticsRepository {
     private val httpClient = OkHttpClient.Builder()
@@ -76,7 +76,8 @@ private object NetworkDiagnosticsRepository {
                 "Connection validated by Android: ${yesNo(validated)}",
                 "Metered network: ${yesNo(metered)}"
             ),
-            validated
+            validated && hasInternet,
+            listOf(hasInternet, validated).count { it } * 50
         )
     }
 
@@ -381,7 +382,12 @@ class NetworkToolkitViewModel(application: Application) : AndroidViewModel(appli
     private val _uiState = MutableStateFlow(NetworkToolkitUiState())
     val uiState: StateFlow<NetworkToolkitUiState> = _uiState.asStateFlow()
 
-    fun runHealthCheck() = runLocal { NetworkDiagnosticsRepository.healthCheck(getApplication()) }
+    private val _health = MutableStateFlow<Int?>(null)
+    val health = _health.asStateFlow()
+    fun refreshHealth() {
+        _health.value = NetworkDiagnosticsRepository.healthCheck(getApplication()).healthPercent
+    }
+    fun runHealthCheck() = runLocal { NetworkDiagnosticsRepository.healthCheck(getApplication()).also { _health.value = it.healthPercent } }
     fun readDhcpInfo() = runLocal { NetworkDiagnosticsRepository.dhcpInfo(getApplication()) }
     fun runDnsLookup(host: String) = runDiagnostic("DNS Lookup") { NetworkDiagnosticsRepository.dnsLookup(host) }
     fun runPing(host: String) = runDiagnostic("TCP Ping") { NetworkDiagnosticsRepository.ping(host) }
