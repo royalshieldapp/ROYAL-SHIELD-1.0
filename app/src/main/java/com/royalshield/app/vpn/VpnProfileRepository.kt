@@ -67,7 +67,7 @@ class VpnProfileRepository(context: Context) {
                 provider = json.optString("provider").ifBlank { null }
             )
         }.onFailure {
-            Log.e(TAG, "Failed to fetch VPN status", it)
+            Log.e(TAG, "Failed to fetch VPN status")
         }
     }
 
@@ -104,7 +104,7 @@ class VpnProfileRepository(context: Context) {
                 }
             }
         }.onFailure {
-            Log.e(TAG, "Failed to fetch VPN servers", it)
+            Log.e(TAG, "Failed to fetch VPN servers")
         }
     }
 
@@ -151,7 +151,7 @@ class VpnProfileRepository(context: Context) {
                 PersistentKeepalive = ${peerConfig.optInt("persistentKeepalive", 25)}
                 """.trimIndent()
             }.onFailure {
-                Log.e(TAG, "Failed to fetch VPN config", it)
+                Log.e(TAG, "Failed to fetch VPN config")
             }
         }
 

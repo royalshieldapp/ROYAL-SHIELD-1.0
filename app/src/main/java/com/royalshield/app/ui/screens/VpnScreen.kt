@@ -161,10 +161,14 @@ fun VpnScreen(
     fun handleVpnFailure(error: Throwable) {
         val message = when (error) {
             is java.net.SocketTimeoutException -> "VPN server timed out."
+            is java.net.UnknownHostException -> "Cannot resolve the VPN service hostname."
+            is javax.net.ssl.SSLException -> "Secure connection to the VPN service failed."
             is VpnConfigurationException -> error.message ?: "VPN configuration unavailable."
+            is java.io.IOException -> "VPN service unreachable. Check connectivity and retry."
             else -> "Could not retrieve a valid VPN profile."
         }
         vpnNotice = message
+        if (vpnManager.isConnected()) return
         if (error is VpnConfigurationException && error.code.contains("NOT_CONFIGURED")) {
             vpnManager.setMissingConfig()
         } else {
@@ -222,7 +226,7 @@ fun VpnScreen(
             .onSuccess { status ->
                 backendAvailable = status.available
                 vpnNotice = if (status.available) null else status.message
-                if (!status.available) vpnManager.setMissingConfig()
+                if (!status.available && !vpnManager.isConnected()) vpnManager.setMissingConfig()
             }
             .onFailure { error ->
                 backendAvailable = false
@@ -241,7 +245,7 @@ fun VpnScreen(
                 if (mappedServers.isEmpty()) {
                     backendAvailable = false
                     vpnNotice = "The VPN service returned no verified servers."
-                    vpnManager.setMissingConfig()
+                    if (!vpnManager.isConnected()) vpnManager.setMissingConfig()
                 }
             }.onFailure { error ->
                 backendAvailable = false
@@ -301,8 +305,8 @@ fun VpnScreen(
                     Spacer(modifier = Modifier.height(42.dp))
                     AurumPowerButton(
                         vpnState = vpnState,
-                        enabled = !isFetchingConfig && (vpnState is VpnState.Connected ||
-                            (backendAvailable == true && selectedServer != null)),
+                        enabled = vpnState is VpnState.Connected ||
+                            (!isFetchingConfig && backendAvailable == true && selectedServer != null),
                         onClick = {
                             if (backendAvailable != true && vpnState !is VpnState.Connected) {
                                 vpnNotice = "Contacting the Royal VPN service..."
@@ -323,7 +327,14 @@ fun VpnScreen(
                     )
                     Spacer(modifier = Modifier.height(25.dp))
                     Text(
-                        text = if (vpnState is VpnState.Connected) "SECURE TUNNEL ACTIVE" else "TAP TO CONNECT",
+                        text = when {
+                            vpnState is VpnState.Connected -> "TAP TO DISCONNECT"
+                            vpnState is VpnState.Connecting -> "VERIFYING TUNNEL"
+                            vpnState is VpnState.Disconnecting -> "DISCONNECTING"
+                            isFetchingConfig -> "CHECKING SERVICE"
+                            backendAvailable != true || selectedServer == null -> "SERVER UNAVAILABLE"
+                            else -> "TAP TO CONNECT"
+                        },
                         color = AurumMuted,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
