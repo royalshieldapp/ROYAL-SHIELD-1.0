@@ -23,7 +23,7 @@ object NetworkSpeedTestRepository {
     private const val UPLOAD_BYTES = 1024 * 1024
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(85, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
@@ -43,7 +43,7 @@ object NetworkSpeedTestRepository {
             client.newCall(Request.Builder().url(url).header("Cache-Control", "no-cache").build())
                 .execute().use { response ->
                     if (response.code == 404) return null
-                    check(response.code == 204) { "Unexpected speed test response" }
+                    check(response.code == 204) { "Speed probe failed (HTTP ${response.code})" }
                 }
             nanosToMillis(System.nanoTime() - started)
         }
@@ -86,7 +86,7 @@ internal fun selectSpeedEndpoint(base: String, ping: (String) -> Int?): Pair<Str
         val latency = ping("$url/ping")
         if (latency != null) return url to latency
     }
-    error("Speed test unavailable")
+    error("Speed test routes missing (HTTP 404)")
 }
 
 internal fun uploadConfirmed(body: String, expected: Int): Boolean = runCatching {

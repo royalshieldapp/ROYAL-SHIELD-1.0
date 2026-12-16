@@ -18,21 +18,42 @@ import com.royalshield.app.data.NetworkSpeedResult
 import com.royalshield.app.data.NetworkSpeedTestRepository
 import com.royalshield.app.ui.theme.RoyalGold
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 
 @Composable
 fun SpeedTestDialog(onDismiss: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     var result by remember { mutableStateOf<NetworkSpeedResult?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    val sweep = remember { Animatable(0f) }
+    LaunchedEffect(attempt) {
+        sweep.snapTo(0f)
+        sweep.animateTo(1f, tween(5000, easing = LinearEasing))
+    }
 
     LaunchedEffect(attempt) {
-        failed = false
+        failure = null
+        val start = android.os.SystemClock.elapsedRealtime()
+        suspend fun finishSweep() = delay((5000L - (android.os.SystemClock.elapsedRealtime() - start)).coerceAtLeast(0))
         try {
-            result = NetworkSpeedTestRepository.run()
+            val measured = NetworkSpeedTestRepository.run()
+            finishSweep()
+            result = measured
         } catch (cancel: CancellationException) {
             throw cancel
-        } catch (_: Exception) {
-            failed = true
+        } catch (e: Exception) {
+            finishSweep()
+            failure = when (e) {
+                is java.net.SocketTimeoutException -> "Speed server timed out. Retry when it responds."
+                is java.net.UnknownHostException -> "Cannot resolve the speed server hostname."
+                is javax.net.ssl.SSLException -> "Secure connection to the speed server failed."
+                is IllegalStateException -> e.message ?: "Invalid speed server response."
+                else -> "Could not reach the speed server. Retry."
+            }
         }
     }
 
@@ -48,10 +69,17 @@ fun SpeedTestDialog(onDismiss: () -> Unit) {
                 Text("NETWORK SPEED TEST", color = RoyalGold, fontSize = 17.sp, fontWeight = FontWeight.Black)
                 val sample = result
                 when {
-                    failed -> Text("Could not complete the test. Check your connection or try again later.", color = Color.White)
+                    failure != null -> Text(failure.orEmpty(), color = Color.White)
                     sample == null -> {
-                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = RoyalGold, trackColor = Color.DarkGray)
-                        Text("Measuring latency, download and upload…", color = Color.White)
+                        Canvas(Modifier.fillMaxWidth().height(52.dp)) {
+                            val x = size.width * (1f - kotlin.math.abs((sweep.value * 6f % 2f) - 1f))
+                            val glow = Brush.horizontalGradient(
+                                listOf(Color.Transparent, RoyalGold.copy(.65f), Color.Transparent),
+                                x - 48.dp.toPx(), x + 48.dp.toPx())
+                            drawRect(glow)
+                            drawLine(RoyalGold, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+                        }
+                        Text(if (sweep.value < 1f) "Measuring latency, download and upload…" else "Waiting for the speed server…", color = Color.White)
                     }
                     else -> {
                         val peak = maxOf(sample.downloadMbps, sample.uploadMbps, 0.01f)
@@ -61,7 +89,7 @@ fun SpeedTestDialog(onDismiss: () -> Unit) {
                     }
                 }
                 Row(Modifier.align(Alignment.End)) {
-                    if (failed) TextButton(onClick = { attempt++ }) { Text("RETRY", color = RoyalGold) }
+                    if (failure != null) TextButton(onClick = { attempt++ }) { Text("RETRY", color = RoyalGold) }
                     TextButton(onClick = onDismiss) { Text("CLOSE", color = RoyalGold) }
                 }
             }
