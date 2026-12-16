@@ -31,7 +31,7 @@ class GlobalMapViewModel : ViewModel() {
             try {
                 // Fetch in parallel in a real app, strict sequential here for simplicity
                 _incidents.value = GlobalIncidentRepository.getIncidents()
-                _reminders.value = GlobalIncidentRepository.getReminders()
+                // Session destinations belong to the user. Refreshing incidents must not replace them.
             } catch (e: Exception) {
                 // Handle error
             } finally {

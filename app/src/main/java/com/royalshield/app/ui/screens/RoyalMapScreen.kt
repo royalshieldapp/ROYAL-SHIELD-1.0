@@ -8,6 +8,8 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -435,7 +437,7 @@ fun RoyalMapScreen(
                     Marker(
                         state = MarkerState(zone.center),
                         title = zone.name.ifBlank { details.category.label },
-                        snippet = "${details.category.label} · Threat ${zone.threatLevel.coerceIn(1, 5)}/5",
+                        snippet = "${details.category.label} Â· Threat ${zone.threatLevel.coerceIn(1, 5)}/5",
                         icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED),
                         onClick = {
                             riskVm.clearSelection()
@@ -524,7 +526,7 @@ fun RoyalMapScreen(
                         Marker(
                             state = MarkerState(details.center),
                             title = details.name,
-                            snippet = "${details.category.label} · ${zone.riskScore.toInt()}/100",
+                            snippet = "${details.category.label} Â· ${zone.riskScore.toInt()}/100",
                             icon = BitmapDescriptorFactory.defaultMarker(
                                 when (details.category) {
                                     RoyalMapZoneCategory.SAFE -> BitmapDescriptorFactory.HUE_GREEN
@@ -567,16 +569,18 @@ fun RoyalMapScreen(
                     }
             }
 
-            reminders.forEach { reminder ->
-                val position = LatLng(reminder.lat, reminder.lon)
-                Marker(
-                    state = MarkerState(position),
-                    title = reminder.name,
-                    snippet = reminder.address,
-                    icon = BitmapDescriptorFactory.defaultMarker(
-                        if (reminder.isActive) BitmapDescriptorFactory.HUE_AZURE else BitmapDescriptorFactory.HUE_VIOLET
+            if (isGoogleMapLoaded) reminders.forEach { reminder ->
+                key(reminder.id) {
+                    val position = LatLng(reminder.lat, reminder.lon)
+                    Marker(
+                        state = remember(position) { MarkerState(position) },
+                        title = reminder.name,
+                        snippet = reminder.address,
+                        icon = BitmapDescriptorFactory.defaultMarker(
+                            if (reminder.isActive) BitmapDescriptorFactory.HUE_AZURE else BitmapDescriptorFactory.HUE_VIOLET
+                        )
                     )
-                )
+                }
             }
 
             tripReplay?.let { activeTrip ->
@@ -675,7 +679,7 @@ fun RoyalMapScreen(
             )
         }
 
-        // MODEL UNAVAILABLE banner — shown when Forecast Engine backend is down (503/timeout)
+        // MODEL UNAVAILABLE banner â€” shown when Forecast Engine backend is down (503/timeout)
         AnimatedVisibility(
             visible = riskState.mapStatus == RiskMapStatus.BACKEND_ERROR ||
                 riskState.mapStatus == RiskMapStatus.OFFLINE,
@@ -751,7 +755,10 @@ fun RoyalMapScreen(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            RoyalMapTabs(selectedTab = selectedTab, onTabSelected = { selectedTab = it })
+            RoyalMapTabs(selectedTab = selectedTab, onTabSelected = {
+                showTimeline = false
+                selectedTab = it
+            })
             if (threatMapAvailability is AvailabilityState.Ready) {
                 MapSignalLayerPanel(
                     showCameras = showCameras,
@@ -843,12 +850,12 @@ fun RoyalMapScreen(
                     }
                 )
             }
-            AnimatedVisibility(visible = selectedTab == RoyalMapTab.REMINDERS, enter = fadeIn(), exit = fadeOut()) {
+            if (selectedTab == RoyalMapTab.REMINDERS) {
                 ReminderPanel(
                     reminders = reminders,
                     onAdd = { showAddReminder = true },
                     onDirections = { reminder ->
-                        // Native camera animation — no external intent, user stays in Royal Shield
+                        // Native camera animation â€” no external intent, user stays in Royal Shield
                         follow3D = false
                         val dest = LatLng(reminder.lat, reminder.lon)
                         riskVm.setDestination(dest, reminder.name)
@@ -1054,7 +1061,7 @@ private fun MapLocationStatusCard(
     val message = when (status) {
         MapLocationStatus.LOCATION_OFF -> "Location is off. Enable it to show your real device point."
         MapLocationStatus.PERMISSION_REQUIRED -> "Location permission is required to show your device point."
-        MapLocationStatus.WAITING_FOR_FIX -> "Waiting for a real GPS fix…"
+        MapLocationStatus.WAITING_FOR_FIX -> "Waiting for a real GPS fixâ€¦"
         MapLocationStatus.AVAILABLE -> return
     }
     Card(
@@ -1119,7 +1126,7 @@ private fun RoyalMapHeader(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text("ROYAL MAP PRO", color = RoyalGold, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("Forecast: $forecast · GPS $lastGpsUpdate", color = Color(0xFFF0EAD6).copy(alpha = 0.72f), fontSize = 11.sp, maxLines = 2)
+            Text("Forecast: $forecast Â· GPS $lastGpsUpdate", color = Color(0xFFF0EAD6).copy(alpha = 0.72f), fontSize = 11.sp, maxLines = 2)
         }
         IconButton(
             onClick = onToggleDarkMode,
@@ -1415,7 +1422,9 @@ private fun ReminderPanel(reminders: List<MapReminder>, onAdd: () -> Unit, onDir
             Text("Direction reminders", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             TextButton(onClick = onAdd) { Text("ADD", color = RoyalGold, fontWeight = FontWeight.Bold) }
         }
-        reminders.take(4).forEach { reminder ->
+        Text("Saved for this session only", color = Color.LightGray, fontSize = 12.sp)
+        Column(Modifier.heightIn(max = 168.dp).verticalScroll(rememberScrollState())) {
+        reminders.asReversed().forEach { reminder ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1434,6 +1443,7 @@ private fun ReminderPanel(reminders: List<MapReminder>, onAdd: () -> Unit, onDir
                 Icon(Icons.Default.Directions, null, tint = RoyalGold, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.height(7.dp))
+        }
         }
     }
 }
