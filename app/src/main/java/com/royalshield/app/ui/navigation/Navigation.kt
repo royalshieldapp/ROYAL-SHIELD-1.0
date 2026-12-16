@@ -33,6 +33,11 @@ fun RoyalShieldNavGraph(
         startDestination = BottomNavItem.Home.route
     ) {
         composable(BottomNavItem.Home.route) {
+            com.royalshield.app.ui.components.StartupSecurityGuide(
+                onScan = { navController.navigate("file_scan") },
+                onNetwork = { navController.navigate("network_toolkit") },
+                onReview = { navController.navigate("solution_engine") }
+            )
             DashboardScreen(
                 onNavigateToSettings = { navController.navigate(BottomNavItem.Settings.route) },
                 onNavigateToProfile = { navController.navigate("profile") },
