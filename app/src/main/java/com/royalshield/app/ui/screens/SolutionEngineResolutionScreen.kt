@@ -81,7 +81,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.royalshield.app.R
-import com.royalshield.app.managers.AiManager
+import com.royalshield.app.data.AssistantRepository
+import com.royalshield.app.data.AssistantRepositoryResult
 import com.royalshield.app.ui.components.RoyalGoldButton
 import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import com.royalshield.app.ui.theme.RoyalGold
@@ -120,7 +121,7 @@ fun SolutionEngineResolutionScreen(
     onOpenGrid: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val aiManager = remember { AiManager() }
+    val assistant = remember { AssistantRepository() }
     var problem by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<ResolutionCategory?>(null) }
     var status by remember { mutableStateOf(ResolutionStatus.INITIAL) }
@@ -208,7 +209,7 @@ fun SolutionEngineResolutionScreen(
             }
 
             RoyalGoldButton(
-                text = if (status == ResolutionStatus.ANALYZING) "Analyzing..." else "Analyze Problem",
+                text = if (status == ResolutionStatus.ANALYZING) "Analyzing..." else if (status == ResolutionStatus.FAILED) "Retry analysis" else "Analyze Problem",
                 icon = if (status != ResolutionStatus.ANALYZING) Icons.Default.AutoAwesome else null,
                 onClick = {
                     if (!canAnalyze || status == ResolutionStatus.ANALYZING) return@RoyalGoldButton
@@ -219,10 +220,16 @@ fun SolutionEngineResolutionScreen(
                     stage = 0
                     scope.launch {
                         stage = 1
-                        aiManager.analyzeThreat(prompt) { response ->
-                            result = response
-                            status = if (response.startsWith("Error", true) || response.contains("unavailable", true)) ResolutionStatus.FAILED else ResolutionStatus.RESULTS
-                            stage = 4
+                        when (val response = assistant.sendMessage(prompt, emptyList())) {
+                            is AssistantRepositoryResult.Success -> {
+                                result = response.reply
+                                status = ResolutionStatus.RESULTS
+                                stage = 4
+                            }
+                            is AssistantRepositoryResult.Error -> {
+                                result = response.message
+                                status = ResolutionStatus.FAILED
+                            }
                         }
                     }
                 },

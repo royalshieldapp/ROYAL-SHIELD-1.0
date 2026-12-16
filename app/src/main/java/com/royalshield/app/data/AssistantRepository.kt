@@ -27,15 +27,11 @@ class AssistantRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(40, TimeUnit.SECONDS)
+        .readTimeout(85, TimeUnit.SECONDS)
         .writeTimeout(12, TimeUnit.SECONDS)
         .build()
 ) {
-    private val endpoint = if (com.royalshield.app.subscription.EntitlementStore.DEV_SUPERPOWERS) {
-        "http://10.0.2.2:8000/api/assistant/chat"
-    } else {
-        "${com.royalshield.app.BuildConfig.API_BASE_URL.trimEnd('/')}/api/assistant/chat"
-    }
+    private val endpoint = "${com.royalshield.app.BuildConfig.API_BASE_URL.trimEnd('/')}/api/assistant/chat"
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     suspend fun sendMessage(
@@ -62,7 +58,7 @@ class AssistantRepository(
             } catch (_: Exception) {
                 null
             }
-        } ?: if (com.royalshield.app.subscription.EntitlementStore.DEV_SUPERPOWERS) "dev-superpowers-token" else {
+        } ?: run {
             return@withContext AssistantRepositoryResult.Error(
                 "Sign in to use Royal Agent."
             )
@@ -103,16 +99,18 @@ class AssistantRepository(
                 val responseBody = response.body?.string().orEmpty()
                 val json = runCatching { JSONObject(responseBody) }.getOrNull()
                 if (response.isSuccessful) {
-                    val reply = json?.optString("reply").orEmpty().trim()
+                    val reply = (json?.opt("reply") as? String).orEmpty().trim()
                     if (reply.isNotEmpty()) {
                         AssistantRepositoryResult.Success(reply)
                     } else {
                         AssistantRepositoryResult.Error("The assistant returned an empty response.")
                     }
                 } else {
-                    AssistantRepositoryResult.Error(userFacingError(response.code, json))
+                    AssistantRepositoryResult.Error(userFacingError(response.code))
                 }
             }
+        } catch (_: java.net.SocketTimeoutException) {
+            AssistantRepositoryResult.Error("Royal Agent timed out. Please retry.")
         } catch (_: IOException) {
             AssistantRepositoryResult.Error(
                 "Unable to connect to Royal Agent. Please check your connection and try again."
@@ -120,21 +118,13 @@ class AssistantRepository(
         }
     }
 
-    private fun userFacingError(statusCode: Int, json: JSONObject?): String {
-        val detail = json?.opt("detail")
-        val serverMessage = when (detail) {
-            is JSONObject -> detail.optString("message")
-            is String -> detail
-            else -> ""
-        }.trim()
-
-        return when (statusCode) {
-            401 -> "Your session has expired. Please sign in again."
-            422 -> serverMessage.ifBlank { "The message could not be processed." }
-            429 -> "You have reached the temporary rate limit. Please try again in a minute."
-            503 -> serverMessage.ifBlank { "The AI service is not yet configured." }
-            else -> "Royal Agent is temporarily unavailable ($statusCode)."
-        }
+    private fun userFacingError(statusCode: Int): String = when (statusCode) {
+        401, 403 -> "Access denied (HTTP $statusCode). Check your account and sign in again."
+        404 -> "Royal Agent route missing on this server (HTTP 404)."
+        422 -> "The server could not process the message (HTTP 422)."
+        429 -> "Rate limit reached. Please retry later (HTTP 429)."
+        503 -> "Royal Agent is unavailable (HTTP 503). Retry later."
+        else -> "Royal Agent request failed (HTTP $statusCode)."
     }
 
     private companion object {
