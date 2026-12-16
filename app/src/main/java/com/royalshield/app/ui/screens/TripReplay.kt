@@ -112,7 +112,7 @@ internal fun TripControls(
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Exit replay", tint = RoyalGold) }
             }
             Slider(value = trip.cursor, onValueChange = { seek(it) }, valueRange = 0f..trip.end,
-                colors = SliderDefaults.colors(thumbColor = RoyalGold, activeTrackColor = Color(0xFF00FF94),
+                colors = SliderDefaults.colors(thumbColor = RoyalGold, activeTrackColor = RoyalGold,
                     inactiveTrackColor = Color.DarkGray))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { seek(ceil(trip.cursor) - 1f) }) {

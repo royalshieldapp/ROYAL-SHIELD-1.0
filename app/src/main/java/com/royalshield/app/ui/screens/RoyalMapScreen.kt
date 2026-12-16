@@ -348,8 +348,8 @@ fun RoyalMapScreen(
             } else PaddingValues(0.dp),
             properties = MapProperties(
                 isMyLocationEnabled = hasLocationPermission && isSystemLocationEnabled && followFix == null && !replaying,
-                mapStyleOptions = mapStyle,
-                mapType = MapType.NORMAL,
+                mapStyleOptions = if (replaying) null else mapStyle,
+                mapType = if (replaying) MapType.HYBRID else MapType.NORMAL,
                 isBuildingEnabled = is3D || following || replaying
             ),
             uiSettings = MapUiSettings(
@@ -581,7 +581,7 @@ fun RoyalMapScreen(
 
             tripReplay?.let { activeTrip ->
                 Polyline(points = activeTrip.points, color = Color.Black, width = 10f)
-                Polyline(points = activeTrip.points, color = MapGreen.copy(alpha = 0.82f), width = 6f)
+                Polyline(points = activeTrip.points, color = Color(0xFFFFC740), width = 7f)
                 if (followIcon != null) {
                     val replayMarker = remember { MarkerState(activeTrip.position) }
                     SideEffect { replayMarker.position = activeTrip.position }
