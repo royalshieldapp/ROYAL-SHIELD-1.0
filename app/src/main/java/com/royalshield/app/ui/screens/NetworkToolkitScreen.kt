@@ -85,7 +85,7 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
 
     val connectivity = remember { listOf(
         NetworkTool("Speed test", "Download, upload & ping", Icons.Default.Speed, NetworkAction.SPEED),
-        NetworkTool("DNS benchmark", "Compare three providers", Icons.Default.Dns, NetworkAction.DNS_BENCHMARK),
+        NetworkTool("DNS benchmark", "Google & Cloudflare", Icons.Default.Dns, NetworkAction.DNS_BENCHMARK),
         NetworkTool("TCP ping", "Response time", Icons.Default.NetworkPing, NetworkAction.PING),
         NetworkTool("Traceroute", "Network path", Icons.Default.Route, NetworkAction.TRACE),
         NetworkTool("DNS lookup", "IPv4 & IPv6 addresses", Icons.Default.Search, NetworkAction.DNS),
@@ -192,7 +192,7 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
                     NetworkAction.DNS -> vm.runDnsLookup(host)
                     NetworkAction.PING -> vm.runPing(host)
                     NetworkAction.TRACE -> vm.runTraceroute(host)
-                    NetworkAction.DNS_BENCHMARK -> vm.runDnsBenchmark(host)
+                    NetworkAction.DNS_BENCHMARK -> { pendingHost = host; vm.runDnsBenchmark(host) }
                     else -> Unit
                 }
             }
@@ -236,6 +236,11 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
                     modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) { result.lines.forEach { Text(it, color = Color.White) } }
+            },
+            dismissButton = {
+                if (result.title == "DNS Benchmark") {
+                    TextButton(onClick = { vm.runDnsBenchmark(pendingHost) }) { Text("RETRY", color = RoyalGold) }
+                }
             },
             confirmButton = { TextButton(onClick = vm::clearResult) { Text("CLOSE", color = RoyalGold) } }
         )

@@ -38,6 +38,23 @@ import kotlin.system.measureTimeMillis
 
 data class NetworkToolResult(val title: String, val lines: List<String>, val success: Boolean, val healthPercent: Int? = null)
 
+internal fun benchmarkDnsError(body: String): String? {
+    val json = runCatching { com.google.gson.JsonParser.parseString(body).asJsonObject }
+        .getOrNull() ?: return "Invalid DNS response"
+    return runCatching {
+        when (val code = json.get("Status").asInt) {
+            0 -> if (json.getAsJsonArray("Answer")?.any {
+                val record = it.asJsonObject
+                record.get("type").asInt == 1 && record.get("data").asString.split('.').let { parts ->
+                    parts.size == 4 && parts.all { part -> part.toIntOrNull() in 0..255 }
+                }
+            } == true) null else "No IPv4 record"
+            3 -> "Domain not found"
+            else -> "DNS status $code"
+        }
+    }.getOrElse { "Invalid DNS response" }
+}
+
 private object NetworkDiagnosticsRepository {
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
@@ -187,25 +204,35 @@ private object NetworkDiagnosticsRepository {
         val providers = listOf(
             "Cloudflare" to "https://cloudflare-dns.com/dns-query?name=$encoded&type=A",
             "Google" to "https://dns.google/resolve?name=$encoded&type=A",
-            "AdGuard" to "https://dns.adguard-dns.com/resolve?name=$encoded&type=A"
         )
-        val results = providers.map { (name, url) ->
-            runCatching {
-                var successful = false
-                val elapsed = measureTimeMillis {
-                    val request = Request.Builder().url(url).header("Accept", "application/dns-json").build()
-                    httpClient.newCall(request).execute().use { response -> successful = response.isSuccessful }
+        val ranked = providers.map { (name, url) ->
+            async {
+                val started = System.nanoTime()
+                val issue = try {
+                    val request = Request.Builder().url(url).header("Accept", "application/dns-json")
+                        .header("Cache-Control", "no-cache").build()
+                    httpClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) "HTTP ${response.code}"
+                        else benchmarkDnsError(response.peekBody(65536).string())
+                    }
+                } catch (_: java.net.SocketTimeoutException) {
+                    "Resolver timed out"
+                } catch (_: java.net.UnknownHostException) {
+                    "Cannot resolve provider hostname"
+                } catch (_: javax.net.ssl.SSLException) {
+                    "TLS verification failed"
+                } catch (_: java.io.IOException) {
+                    "Resolver unreachable"
                 }
-                Triple(name, elapsed, successful)
-            }.getOrElse { Triple(name, -1L, false) }
-        }
-        val ranked = results.sortedBy { if (it.third) it.second else Long.MAX_VALUE }
+                Triple(name, (System.nanoTime() - started) / 1_000_000, issue)
+            }
+        }.awaitAll().sortedBy { if (it.third == null) it.second else Long.MAX_VALUE }
         NetworkToolResult(
             "DNS Benchmark",
-            listOf("Query: $cleanHost") + ranked.map { (name, ms, ok) ->
-                if (ok) "$name: $ms ms" else "$name: no response"
+            listOf("HTTPS lookup: $cleanHost") + ranked.map { (name, ms, issue) ->
+                "$name: " + (issue ?: "$ms ms")
             },
-            ranked.any { it.third }
+            ranked.any { it.third == null }
         )
     }
 
