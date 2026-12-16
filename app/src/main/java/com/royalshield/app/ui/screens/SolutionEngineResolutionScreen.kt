@@ -158,17 +158,13 @@ fun SolutionEngineResolutionScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = RoyalGold) }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Solution Engine", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("AI-Powered Security Resolution", color = RoyalGold, fontSize = 11.sp)
-                }
+                Spacer(Modifier.weight(1f))
                 IconButton(onClick = onHistory) { Icon(Icons.Default.History, "History logs", tint = RoyalGold) }
                 IconButton(onClick = onOpenGrid) { Icon(Icons.Default.Grid4x4, "3D Shield Grid", tint = RoyalGold) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(RoyalGold))
-                    Spacer(Modifier.width(5.dp))
-                    Text(solutionEngineGuidanceServicePresentation(), color = RoyalGold, fontSize = 10.sp)
-                }
+            }
+            Column(Modifier.fillMaxWidth()) {
+                Text("Solution Engine", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Security guidance · " + solutionEngineGuidanceServicePresentation(), color = RoyalGold, fontSize = 12.sp)
             }
 
             SecurityHero(ringRotation = ringRotation, isAnalyzing = status == ResolutionStatus.ANALYZING)

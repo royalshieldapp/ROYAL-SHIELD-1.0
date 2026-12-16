@@ -557,17 +557,17 @@ fun SolutionEngineScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Control Buttons
-            Row(
+            // Keep each action readable at large accessibility font scales.
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Button(
                     onClick = {},
                     enabled = false,
                     colors = ButtonDefaults.buttonColors(containerColor = CyberCyan),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_solution_quick_scan),
@@ -585,7 +585,7 @@ fun SolutionEngineScreen(
                         containerColor = Color.White.copy(alpha = 0.1f)
                     ),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1.2f)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_solution_optimizer),
@@ -601,7 +601,7 @@ fun SolutionEngineScreen(
                     enabled = false,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5252)),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_solution_patch_fix),
