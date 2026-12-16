@@ -107,6 +107,17 @@ fun RoyalMapScreen(
     val riskState by riskVm.uiState.collectAsState()
     var timeline by remember { mutableStateOf(PreferencesManager.getLocationTimeline()) }
     var selectedTab by remember { mutableStateOf(RoyalMapTab.CONTROL) }
+    var pinnedDestination by remember { mutableStateOf<LatLng?>(null) }
+    fun navigateTo(dest: LatLng) {
+        val uri = android.net.Uri.parse("google.navigation:q=${dest.latitude},${dest.longitude}")
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(context, "Google Maps unavailable. Enable Maps and tap the destination to retry.", Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(context, "Android blocked navigation. Check app permissions and retry.", Toast.LENGTH_LONG).show()
+        }
+    }
     var showAddReminder by remember { mutableStateOf(false) }
     var showTimeline by remember { mutableStateOf(false) }
     var showAgentDialog by remember { mutableStateOf(false) }
@@ -362,8 +373,8 @@ fun RoyalMapScreen(
             ),
             onMapLoaded = { isGoogleMapLoaded = true },
             onMapLongClick = { latLng ->
+                pinnedDestination = latLng
                 showAddReminder = true
-                trackingVm.startAddZone(latLng)
             }
         ) {
             currentLocation?.let {
@@ -853,17 +864,9 @@ fun RoyalMapScreen(
             if (selectedTab == RoyalMapTab.REMINDERS) {
                 ReminderPanel(
                     reminders = reminders,
-                    onAdd = { showAddReminder = true },
+                    onAdd = { pinnedDestination = null; showAddReminder = true },
                     onDirections = { reminder ->
-                        // Native camera animation â€” no external intent, user stays in Royal Shield
-                        follow3D = false
-                        val dest = LatLng(reminder.lat, reminder.lon)
-                        riskVm.setDestination(dest, reminder.name)
-                        scope.launch {
-                            cameraPositionState.animate(
-                                CameraUpdateFactory.newLatLngZoom(dest, 16f), 800
-                            )
-                        }
+                        navigateTo(LatLng(reminder.lat, reminder.lon))
                     }
                 )
             }
@@ -947,11 +950,13 @@ fun RoyalMapScreen(
 
     if (showAddReminder) {
         AddReminderDialog(
-            currentLocation = currentLocation ?: defaultCenter,
+            pin = pinnedDestination,
             onDismiss = { showAddReminder = false },
             onSave = { name, address, latLng ->
                 globalVm.addReminder(name, address, latLng.latitude, latLng.longitude)
                 showAddReminder = false
+                selectedTab = RoyalMapTab.REMINDERS
+                navigateTo(latLng)
             }
         )
     }
@@ -1576,9 +1581,13 @@ private fun RecommendationChip(label: String, color: Color) {
 }
 
 @Composable
-private fun AddReminderDialog(currentLocation: LatLng, onDismiss: () -> Unit, onSave: (String, String, LatLng) -> Unit) {
-    var name by remember { mutableStateOf("Safe destination") }
-    var address by remember { mutableStateOf("Current GPS position") }
+private fun AddReminderDialog(pin: LatLng?, onDismiss: () -> Unit, onSave: (String, String, LatLng) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var resolving by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1587,13 +1596,33 @@ private fun AddReminderDialog(currentLocation: LatLng, onDismiss: () -> Unit, on
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true)
-                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Address note") }, singleLine = true)
-                Text("Reminder will use your current GPS point for this version.", color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp)
+                if (pin == null) {
+                    OutlinedTextField(value = address, enabled = !resolving,
+                        onValueChange = { address = it.take(300); failure = null },
+                        label = { Text("Destination address") }, singleLine = true)
+                } else Text("Selected map pin", color = Color.White)
+                Text("Save for this session and open Google Maps for directions.", color = Color.LightGray, fontSize = 12.sp)
+                failure?.let { Text(it, color = Color(0xFFFFABA5)) }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name.ifBlank { "Safe destination" }, address.ifBlank { "Current GPS position" }, currentLocation) }) {
-                Text("SAVE", color = RoyalGold, fontWeight = FontWeight.Bold)
+            TextButton(enabled = !resolving && (pin != null || address.isNotBlank()), onClick = {
+                resolving = true
+                scope.launch {
+                    val target = pin ?: kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        @Suppress("DEPRECATION")
+                        runCatching {
+                            Geocoder(context, Locale.getDefault()).getFromLocationName(address.trim(), 1)
+                                ?.firstOrNull()?.takeIf { it.hasLatitude() && it.hasLongitude() }
+                                ?.let { LatLng(it.latitude, it.longitude) }
+                        }.getOrNull()
+                    }
+                    resolving = false
+                    if (target == null) failure = "Could not locate this address. Include city and country, or long-press the map."
+                    else onSave(name.ifBlank { "Destination" }, address.ifBlank { "Selected pin" }, target)
+                }
+            }) {
+                Text(if (resolving) "LOCATING…" else if (failure != null) "RETRY" else "SAVE & NAVIGATE", color = RoyalGold, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
