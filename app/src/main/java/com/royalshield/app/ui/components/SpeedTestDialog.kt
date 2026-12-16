@@ -1,199 +1,78 @@
 package com.royalshield.app.ui.components
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowDropUp
-import androidx.compose.material.icons.filled.Refresh
-import com.royalshield.app.ui.theme.CyberCyan
-import com.royalshield.app.ui.theme.NeonBlue
-import com.royalshield.app.ui.theme.RoyalGold
-import com.royalshield.app.ui.theme.SafeGreen
+import com.royalshield.app.data.NetworkSpeedResult
 import com.royalshield.app.data.NetworkSpeedTestRepository
+import com.royalshield.app.ui.theme.RoyalGold
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun SpeedTestDialog(onDismiss: () -> Unit) {
-    var downloadSpeed by remember { mutableStateOf(0f) }
-    var uploadSpeed by remember { mutableStateOf(0f) }
-    var ping by remember { mutableStateOf(0) }
-    var progress by remember { mutableStateOf(0f) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    
-    // Graph Data (Normalized 0..1)
-    val graphPoints = remember { mutableStateListOf<Float>() }
-    
-    var stage by remember { mutableStateOf(TestStage.CONNECTING) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var result by remember { mutableStateOf<NetworkSpeedResult?>(null) }
+    var failed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        runCatching { NetworkSpeedTestRepository.run() }
-            .onSuccess { result ->
-                ping = result.pingMs
-                stage = TestStage.DOWNLOAD
-                downloadSpeed = result.downloadMbps
-                graphPoints.add((result.downloadMbps / 150f).coerceIn(0f, 1f))
-                progress = 0.66f
-                stage = TestStage.UPLOAD
-                uploadSpeed = result.uploadMbps
-                graphPoints.add((result.uploadMbps / 150f).coerceIn(0f, 1f))
-                progress = 1f
-                stage = TestStage.FINISHED
-            }
-            .onFailure {
-                errorMessage = "Unable to measure the connection. Check internet and backend availability."
-                stage = TestStage.ERROR
-            }
+    LaunchedEffect(attempt) {
+        failed = false
+        try {
+            result = NetworkSpeedTestRepository.run()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            failed = true
+        }
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF101010)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
+        Surface(
+            color = Color(0xFF12100C), shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, RoyalGold.copy(.65f))
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("NETWORK SPEED TEST", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(24.dp))
-                
-                // Big Speed Display
-                val displaySpeed = if (stage == TestStage.UPLOAD) uploadSpeed else downloadSpeed
-                val displayColor = if (stage == TestStage.UPLOAD) androidx.compose.ui.graphics.Color(0xFFAB47BC) else NeonBlue
-                
-                Text(
-                    text = "%.1f".format(displaySpeed),
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.Black,
-                    color = displayColor
-                )
-                Text("Mbps", color = Color.Gray)
-                
-                Spacer(modifier = Modifier.height(32.dp))
-                
-                // Graph Canvas
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp)
-                        .background(Color(0xFF1A1A1A), RoundedCornerShape(8.dp))
-                        .padding(8.dp)
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        if (graphPoints.isEmpty()) return@Canvas
-                        
-                        val path = Path()
-                        val width = size.width
-                        val height = size.height
-                        val stepX = width / 100f // Max 100 points
-                        
-                        // We only show last 100 points or scale?
-                        // Let's just draw what we have, scaling X
-                        val pointsToDraw = graphPoints.takeLast(100)
-                        val step = width / (pointsToDraw.size.coerceAtLeast(2) - 1).toFloat()
-                        
-                        pointsToDraw.forEachIndexed { index, value ->
-                            val x = index * step
-                            val y = height - (value * height).coerceIn(0f, height)
-                            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                        }
-                        
-                        drawPath(
-                            path = path,
-                            color = displayColor,
-                            style = Stroke(width = 3.dp.toPx())
-                        )
-                        
-                        // Fill Gradient
-                        val fillPath = Path()
-                        fillPath.addPath(path)
-                        fillPath.lineTo(width, height)
-                        fillPath.lineTo(0f, height)
-                        fillPath.close()
-                        
-                        drawPath(
-                            path = fillPath,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(displayColor.copy(alpha=0.3f), Color.Transparent)
-                            )
-                        )
+                Text("NETWORK SPEED TEST", color = RoyalGold, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                val sample = result
+                when {
+                    failed -> Text("Could not complete the test. Check your connection or try again later.", color = Color.White)
+                    sample == null -> {
+                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = RoyalGold, trackColor = Color.DarkGray)
+                        Text("Measuring latency, download and upload…", color = Color.White)
                     }
-                    
-                    if (stage == TestStage.CONNECTING) {
-                        Text("Connecting...", color = Color.Gray, modifier = Modifier.align(Alignment.Center))
+                    else -> {
+                        val peak = maxOf(sample.downloadMbps, sample.uploadMbps, 0.01f)
+                        SpeedReading("Download", sample.downloadMbps, peak)
+                        SpeedReading("Upload", sample.uploadMbps, peak)
+                        Text("Ping  " + sample.pingMs + " ms", color = RoyalGold, fontWeight = FontWeight.Bold)
                     }
                 }
-                
-                Spacer(modifier = Modifier.height(24.dp))
-                
-                // Stats Row
-                Row(
-                   modifier = Modifier.fillMaxWidth(),
-                   horizontalArrangement = Arrangement.SpaceBetween 
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("↓", fontSize = 24.sp, color = NeonBlue)
-                        Text("%.1f".format(downloadSpeed), color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Download", color = Color.Gray, fontSize = 10.sp)
-                    }
-                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("↑", fontSize = 24.sp, color = androidx.compose.ui.graphics.Color(0xFFAB47BC))
-                        Text("%.1f".format(uploadSpeed), color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Upload", color = Color.Gray, fontSize = 10.sp)
-                    }
-                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("⟳", fontSize = 24.sp, color = SafeGreen)
-                        Text("${ping}ms", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Ping", color = Color.Gray, fontSize = 10.sp)
-                    }
-                }
-                
-                Spacer(modifier = Modifier.height(24.dp))
-                
-                errorMessage?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-
-                if (stage == TestStage.FINISHED || stage == TestStage.ERROR) {
-                    RoyalGoldButton(
-                        text = "DONE",
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
-                        height = 48.dp,
-                        style = RoyalGoldButtonStyle.PILL
-                    )
-                } else {
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = RoyalGold,
-                        trackColor = Color.DarkGray
-                    )
+                Row(Modifier.align(Alignment.End)) {
+                    if (failed) TextButton(onClick = { attempt++ }) { Text("RETRY", color = RoyalGold) }
+                    TextButton(onClick = onDismiss) { Text("CLOSE", color = RoyalGold) }
                 }
             }
         }
     }
 }
 
-enum class TestStage {
-    CONNECTING, DOWNLOAD, UPLOAD, FINISHED, ERROR
+@Composable
+private fun SpeedReading(label: String, mbps: Float, peak: Float) {
+    Text(label, color = Color(0xFFE0C895))
+    Text("%.1f Mbps".format(mbps), color = RoyalGold, fontSize = 22.sp, fontWeight = FontWeight.Black)
+    LinearProgressIndicator(progress = { mbps / peak }, modifier = Modifier.fillMaxWidth(),
+        color = RoyalGold, trackColor = Color.DarkGray)
 }

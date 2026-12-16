@@ -18,10 +18,18 @@ class VpnTruthfulnessTest {
     }
 
     @Test
+    fun `country flags use the provided ISO country code`() {
+        assertEquals("🇺🇸", vpnCountryFlag("US"))
+        assertEquals("🇯🇵", vpnCountryFlag("JP"))
+        assertEquals("🌐", vpnCountryFlag(""))
+        assertEquals("🌐", vpnCountryFlag("ZZ"))
+    }
+
+    @Test
     fun `vpn screen contains no static servers or invented latency`() {
         val source = File("src/main/java/com/royalshield/app/ui/screens/VpnScreen.kt").readText()
         val navigation = File("src/main/java/com/royalshield/app/ui/navigation/Navigation.kt").readText()
-        val vpnRoute = navigation.substringAfter("composable(\"vpn\")").substringBefore("composable(\"tracking_shield\")")
+        val vpnRoute = navigation.substringAfter("route = \"vpn?openSettings={openSettings}\"").substringBefore("composable(\"tracking_shield\")")
 
         assertFalse(source.contains("staticServers"))
         assertFalse(source.contains("28 ms"))

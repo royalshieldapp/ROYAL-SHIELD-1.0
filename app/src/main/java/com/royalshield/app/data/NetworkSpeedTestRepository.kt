@@ -1,7 +1,9 @@
 package com.royalshield.app.data
 
 import com.royalshield.app.BuildConfig
+import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -27,18 +29,22 @@ object NetworkSpeedTestRepository {
 
     suspend fun run(): NetworkSpeedResult = withContext(Dispatchers.IO) {
         val baseUrl = BuildConfig.API_BASE_URL.trimEnd('/')
-        val systemUrl = "$baseUrl/api/v1/system/speed-test"
-        val ping = measurePing("$systemUrl/ping")
+        val (systemUrl, ping) = selectSpeedEndpoint(baseUrl, ::measurePing)
+        ensureActive()
         val download = measureDownload("$systemUrl/download?bytes=$DOWNLOAD_BYTES")
+        ensureActive()
         val upload = measureUpload("$systemUrl/upload")
         NetworkSpeedResult(ping, download, upload)
     }
 
-    private fun measurePing(url: String): Int {
+    private fun measurePing(url: String): Int? {
         val samples = (1..3).map {
             val started = System.nanoTime()
             client.newCall(Request.Builder().url(url).header("Cache-Control", "no-cache").build())
-                .execute().use { response -> check(response.isSuccessful) { "Ping failed: ${response.code}" } }
+                .execute().use { response ->
+                    if (response.code == 404) return null
+                    check(response.code == 204) { "Unexpected speed test response" }
+                }
             nanosToMillis(System.nanoTime() - started)
         }
         return samples.sorted()[samples.size / 2]
@@ -60,7 +66,7 @@ object NetworkSpeedTestRepository {
         val body = payload.toRequestBody("application/octet-stream".toMediaType())
         val started = System.nanoTime()
         client.newCall(Request.Builder().url(url).post(body).build()).execute().use { response ->
-            check(response.isSuccessful) { "Upload failed: ${response.code}" }
+            check(response.isSuccessful && uploadConfirmed(response.peekBody(4096).string(), payload.size)) { "Upload failed: ${response.code}" }
         }
         return megabitsPerSecond(payload.size, System.nanoTime() - started)
     }
@@ -72,3 +78,18 @@ object NetworkSpeedTestRepository {
         return ((bytes * 8.0) / seconds / 1_000_000.0).toFloat()
     }
 }
+
+// Only a missing route selects the Express endpoint. Never retry a failed upload.
+internal fun selectSpeedEndpoint(base: String, ping: (String) -> Int?): Pair<String, Int> {
+    for (path in listOf("/api/v1/system/speed-test", "/api/system/speed-test")) {
+        val url = base + path
+        val latency = ping("$url/ping")
+        if (latency != null) return url to latency
+    }
+    error("Speed test unavailable")
+}
+
+internal fun uploadConfirmed(body: String, expected: Int): Boolean = runCatching {
+    val bytes = JsonParser.parseString(body).asJsonObject.getAsJsonPrimitive("bytesReceived")
+    bytes.isNumber && bytes.asBigDecimal.compareTo(expected.toBigDecimal()) == 0
+}.getOrDefault(false)

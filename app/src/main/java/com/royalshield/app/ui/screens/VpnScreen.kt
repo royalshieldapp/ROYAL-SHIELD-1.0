@@ -1,6 +1,11 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.theme.RoyalText
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -43,6 +48,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,7 +73,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -81,6 +86,7 @@ import com.royalshield.app.vpn.VpnProfileRepository
 import com.royalshield.app.vpn.VpnServerProfile
 import com.royalshield.app.vpn.VpnState
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 data class VpnServer(val name: String, val countryCode: String, val flag: String, val configId: String)
 
@@ -97,13 +103,22 @@ private val AurumDanger = Color(0xFFFF6157)
 private val AurumGreen = Color(0xFF7AF6B2)
 
 private fun VpnServerProfile.toVpnServer(): VpnServer {
-    val code = countryCode.ifBlank { id.take(2).uppercase() }
+    val code = countryCode.trim().uppercase(Locale.ROOT)
     return VpnServer(
         name = name,
         countryCode = code,
-        flag = code,
+        flag = vpnCountryFlag(code),
         configId = id
     )
+}
+
+private val vpnCountryCodes = Locale.getISOCountries().toSet()
+
+internal fun vpnCountryFlag(countryCode: String): String {
+    if (countryCode !in vpnCountryCodes) return "🌐"
+    return countryCode.map { letter ->
+        String(Character.toChars(0x1F1E6 + (letter - 'A')))
+    }.joinToString("")
 }
 
 fun selectVerifiedVpnServer(current: VpnServer?, returned: List<VpnServer>): VpnServer? =
@@ -114,7 +129,7 @@ fun selectVerifiedVpnServer(current: VpnServer?, returned: List<VpnServer>): Vpn
 @Composable
 fun VpnScreen(
     onBack: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {},
+    openSettings: Boolean = false,
     billingManager: BillingManager? = null,
     onNavigateToPremium: () -> Unit = {}
 ) {
@@ -140,6 +155,7 @@ fun VpnScreen(
     var serverOptions by remember { mutableStateOf(emptyList<VpnServer>()) }
     var selectedServer by remember { mutableStateOf<VpnServer?>(null) }
     var showServerSelector by remember { mutableStateOf(false) }
+    var showVpnSettings by remember { mutableStateOf(openSettings) }
     var selectedTab by remember { mutableStateOf(VpnTab.WorldMap) }
 
     fun handleVpnFailure(error: Throwable) {
@@ -245,7 +261,7 @@ fun VpnScreen(
                         .padding(horizontal = 23.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    AurumHeader(onBack = onBack, onNavigateToSettings = onNavigateToSettings)
+                    AurumHeader(onBack = onBack, onNavigateToSettings = { showVpnSettings = true })
                     Spacer(modifier = Modifier.height(26.dp))
                     AurumSegmentedTabs(selectedTab = selectedTab, onSelected = { selectedTab = it })
                     Spacer(modifier = Modifier.height(30.dp))
@@ -306,7 +322,7 @@ fun VpnScreen(
                         text = vpnStateLabel(vpnState),
                         color = vpnStateColor(vpnState),
                         fontSize = 27.sp,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = RoyalText,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
@@ -346,6 +362,21 @@ fun VpnScreen(
                 }
             }
 
+            if (showVpnSettings) {
+                AurumVpnSettingsSheet(
+                    vpnState = vpnState,
+                    selectedServer = selectedServer,
+                    onDismiss = { showVpnSettings = false },
+                    onOpenAndroidSettings = {
+                        try {
+                            context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(context, "Android VPN settings are unavailable.", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+            }
+
             if (showServerSelector) {
                 ModalBottomSheet(
                     onDismissRequest = { showServerSelector = false },
@@ -357,7 +388,7 @@ fun VpnScreen(
                             "Select Server",
                             color = AurumGoldSoft,
                             fontSize = 22.sp,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = RoyalText,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -381,6 +412,36 @@ fun VpnScreen(
 }
 
 private enum class VpnTab { WorldMap, ServerList }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AurumVpnSettingsSheet(
+    vpnState: VpnState,
+    selectedServer: VpnServer?,
+    onDismiss: () -> Unit,
+    onOpenAndroidSettings: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = AurumPanel,
+        contentColor = AurumWhite,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("VPN Settings", color = AurumGoldSoft, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(vpnStateLabel(vpnState), color = vpnStateColor(vpnState))
+            Text(
+                selectedServer?.let { "${it.flag} ${it.name}" } ?: "No server selected",
+                color = AurumWhite,
+            )
+            TextButton(onClick = onOpenAndroidSettings) {
+                Text("Open Android VPN settings", color = AurumGoldSoft)
+            }
+        }
+    }
+}
 
 @Composable
 private fun AurumHeader(onBack: () -> Unit, onNavigateToSettings: () -> Unit) {
@@ -414,7 +475,7 @@ private fun AurumHeader(onBack: () -> Unit, onNavigateToSettings: () -> Unit) {
                 "ROYAL VPN",
                 color = AurumGoldSoft,
                 fontSize = 22.sp,
-                fontFamily = FontFamily.Serif,
+                fontFamily = RoyalText,
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -602,7 +663,7 @@ private fun AurumSelectedServerCard(
                 .background(Color(0xFF1B130C)),
             contentAlignment = Alignment.Center
         ) {
-            Text(selectedServer.countryCode, color = AurumWhite, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Text(selectedServer.flag, color = AurumWhite, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.width(18.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -610,12 +671,12 @@ private fun AurumSelectedServerCard(
                 selectedServer.name,
                 color = AurumWhite,
                 fontSize = 25.sp,
-                fontFamily = FontFamily.Serif,
+                fontFamily = RoyalText,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
             Text(
-                "${selectedServer.countryCode} - ${if (enabled) "Elite node" else "Node locked"}",
+                if (enabled) "Elite node" else "Node locked",
                 color = AurumMuted,
                 fontSize = 15.sp,
                 maxLines = 1
@@ -814,12 +875,12 @@ private fun AurumServerRow(server: VpnServer, selected: Boolean, onClick: () -> 
                 .background(Color(0xFF1B130C)),
             contentAlignment = Alignment.Center
         ) {
-            Text(server.countryCode, color = AurumWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(server.flag, color = AurumWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(server.name, color = AurumWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text("${server.countryCode} - Elite node", color = AurumMuted, fontSize = 12.sp, maxLines = 1)
+            Text("Elite node", color = AurumMuted, fontSize = 12.sp, maxLines = 1)
         }
         if (selected) Icon(Icons.Default.Check, contentDescription = "Selected", tint = AurumGold)
     }
@@ -849,7 +910,7 @@ private fun AurumVpnPaywall(onNavigateToPremium: () -> Unit) {
             )
         }
         Spacer(modifier = Modifier.height(25.dp))
-        Text("ROYAL VPN", color = AurumGoldSoft, fontSize = 32.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+        Text("ROYAL VPN", color = AurumGoldSoft, fontSize = 32.sp, fontFamily = RoyalText, fontWeight = FontWeight.Bold)
         Text(
             "Exclusive secure tunnel for premium members.",
             color = AurumMuted,

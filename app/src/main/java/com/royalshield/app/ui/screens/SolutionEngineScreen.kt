@@ -1,5 +1,6 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.theme.RoyalText
 import com.royalshield.app.ui.components.RoyalGoldButton
 import com.royalshield.app.ui.components.RoyalGoldButtonStyle
 import androidx.compose.animation.core.*
@@ -11,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,9 +40,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -288,6 +288,109 @@ data class EngineNode(
 )
 
 enum class NodeStatus { UNAVAILABLE }
+
+@Composable
+private fun SolutionSubsystemGraph(
+    node: EngineNode,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val entrance = remember(node.name) { Animatable(0f) }
+    LaunchedEffect(entrance) { entrance.animateTo(1f, tween(550)) }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(310.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF0D0C0A))
+            .border(1.dp, RoyalGold.copy(alpha = 0.3f), RoundedCornerShape(20.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val labelWidth = (maxWidth / 3).coerceAtMost(106.dp)
+        val horizontalRadius = ((maxWidth - labelWidth) / 2 - 8.dp).coerceAtLeast(0.dp)
+        val verticalRadius = 102.dp
+        val positions = node.subNodes.indices.map { index ->
+            val angle = index * 2.0 * Math.PI / node.subNodes.size - Math.PI / 2
+            Offset(cos(angle).toFloat(), sin(angle).toFloat())
+        }
+
+        Canvas(Modifier.fillMaxSize()) {
+            val progress = entrance.value
+            drawCircle(RoyalGold.copy(alpha = 0.06f * progress), radius = 51.dp.toPx())
+            drawCircle(
+                RoyalGold.copy(alpha = 0.26f * progress),
+                radius = 43.dp.toPx(),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            positions.forEachIndexed { index, position ->
+                drawLine(
+                    color = RoyalGold.copy(alpha = if (index == selectedIndex) 0.85f else 0.27f),
+                    start = center,
+                    end = center + Offset(
+                        position.x * horizontalRadius.toPx() * progress,
+                        position.y * verticalRadius.toPx() * progress,
+                    ),
+                    strokeWidth = (if (index == selectedIndex) 2.dp else 1.dp).toPx(),
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier.size(66.dp)
+                .background(Color(0xFF22190C), CircleShape)
+                .border(1.dp, RoyalGold, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            SubsystemNodeIcon(node.name, node.abbreviation, 32.dp)
+        }
+
+        node.subNodes.forEachIndexed { index, subNode ->
+            val position = positions[index]
+            val selected = index == selectedIndex
+            val emphasis by animateFloatAsState(
+                targetValue = if (selected) 1f else 0f,
+                animationSpec = tween(220),
+                label = "Subsystem selection",
+            )
+            val shape = RoundedCornerShape(12.dp)
+            Column(
+                modifier = Modifier
+                    .offset(x = horizontalRadius * position.x, y = verticalRadius * position.y)
+                    .width(labelWidth)
+                    .clip(shape)
+                    .background(Color(0xFF17140E))
+                    .border(1.dp, RoyalGold.copy(alpha = 0.25f + 0.65f * emphasis), shape)
+                    .selectable(selected = selected, onClick = { onSelect(index) })
+                    .padding(horizontal = 4.dp, vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val initials = subNode.name.split(" ").mapNotNull { it.firstOrNull() }
+                    .take(2).joinToString("").uppercase()
+                SubsystemNodeIcon(subNode.name, initials, 24.dp)
+                Text(
+                    text = subNode.name,
+                    color = if (selected) RoyalGold else Color.White,
+                    textAlign = TextAlign.Center,
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubsystemNodeIcon(name: String, initials: String, size: androidx.compose.ui.unit.Dp) {
+    val drawable = getDrawableForName(name)
+    val icon = getIconForName(name)
+    when {
+        drawable != null -> Image(painterResource(drawable), null, Modifier.size(size))
+        icon != null -> Icon(icon, null, Modifier.size(size), tint = RoyalGold)
+        else -> Text(initials, color = RoyalGold, fontWeight = FontWeight.Bold)
+    }
+}
 
 @Composable
 fun SolutionEngineScreen(
@@ -739,13 +842,13 @@ fun SolutionEngineScreen(
                         text = "> ",
                         color = CyberCyan,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = RoyalText
                     )
                     Text(
                         text = currentLog,
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RoyalText,
                         lineHeight = 15.sp
                     )
                 }
@@ -945,23 +1048,6 @@ fun SolutionEngineScreen(
                         modifier = Modifier.fillMaxSize(),
                         color = Color(0xFF02040A)
                     ) {
-                        // Sub-flow animations
-                        val subTransition = rememberInfiniteTransition(label = "sub_flow_inf")
-                        val subFlowPhase by subTransition.animateFloat(
-                            initialValue = 0f, targetValue = 100f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(2000, easing = LinearEasing),
-                                repeatMode = RepeatMode.Restart
-                            ), label = "subFlowPhase"
-                        )
-                        val subZRotation by subTransition.animateFloat(
-                            initialValue = 0f, targetValue = 360f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(12000, easing = LinearEasing),
-                                repeatMode = RepeatMode.Restart
-                            ), label = "subZRotation"
-                        )
-                        
                         var selectedSubNodeIndex by remember { mutableIntStateOf(0) }
                         
                         Column(
@@ -997,7 +1083,7 @@ fun SolutionEngineScreen(
                                         letterSpacing = 1.sp
                                     )
                                     Text(
-                                        text = "Layer 2: Detailed internal processes and micro-telemetry nodes.",
+                                        text = "Telemetry unavailable",
                                         color = Color.White.copy(alpha = 0.5f),
                                         fontSize = 11.sp
                                     )
@@ -1006,158 +1092,12 @@ fun SolutionEngineScreen(
                             
                             Spacer(modifier = Modifier.height(24.dp))
                             
-                            // Detailed flow chart box
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(260.dp),
-                                shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF070B16)),
-                                border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.2f))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer {
-                                            rotationX = 60f
-                                            cameraDistance = 8f * density
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    // Drawing connecting lines to sub-nodes in 3D projection
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        val center = Offset(size.width / 2, size.height / 2)
-                                        
-                                        // Draw orbiting ellipsis (representing the 3D plane)
-                                        drawOval(
-                                            color = CyberCyan.copy(alpha = 0.15f),
-                                            topLeft = Offset(center.x - 100.dp.toPx(), center.y - 50.dp.toPx()),
-                                            size = androidx.compose.ui.geometry.Size(200.dp.toPx(), 100.dp.toPx()),
-                                            style = Stroke(
-                                                width = 1.dp.toPx(),
-                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
-                                            )
-                                        )
-                                        
-                                        val subNodesCount = selectedNode.subNodes.size
-                                        for (i in 0 until subNodesCount) {
-                                            val angleDeg = (i * (360.0 / subNodesCount)) + subZRotation
-                                            val angleRad = Math.toRadians(angleDeg)
-                                            val endX = center.x + 100.dp.toPx() * cos(angleRad).toFloat()
-                                            val endY = center.y + 100.dp.toPx() * sin(angleRad).toFloat() * 0.5f // Y compressed by tilt
-                                            
-                                            drawLine(
-                                                color = CyberCyan.copy(alpha = 0.4f),
-                                                start = center,
-                                                end = Offset(endX, endY),
-                                                strokeWidth = 1.5.dp.toPx(),
-                                                pathEffect = PathEffect.dashPathEffect(
-                                                    intervals = floatArrayOf(15f, 10f),
-                                                    phase = -subFlowPhase * 2f
-                                                )
-                                            )
-                                        }
-                                    }
-                                    
-                                    // Center Parent Node with counter-tilt
-                                    Box(
-                                        modifier = Modifier
-                                            .graphicsLayer {
-                                                rotationX = -60f
-                                            }
-                                            .size(64.dp)
-                                            .background(CyberCyan.copy(alpha = 0.15f), CircleShape)
-                                            .border(1.5.dp, CyberCyan, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        val parentDrawable = getDrawableForName(selectedNode.name)
-                                        val icon = getIconForName(selectedNode.name)
-                                        if (parentDrawable != null) {
-                                            Image(
-                                                painter = painterResource(id = parentDrawable),
-                                                contentDescription = selectedNode.name,
-                                                modifier = Modifier.size(34.dp)
-                                            )
-                                        } else if (icon != null) {
-                                            Icon(
-                                                imageVector = icon,
-                                                contentDescription = selectedNode.name,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(28.dp)
-                                            )
-                                        } else {
-                                            Text(
-                                                text = selectedNode.abbreviation,
-                                                color = Color.White,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                    
-                                    // Orbiting Sub-nodes with depth cues and counter-tilt
-                                    selectedNode.subNodes.forEachIndexed { i, subNode ->
-                                        val angleDeg = (i * (360.0 / selectedNode.subNodes.size)) + subZRotation
-                                        val angleRad = Math.toRadians(angleDeg)
-                                        val radius = 100.dp
-                                        val cosVal = cos(angleRad).toFloat()
-                                        val sinVal = sin(angleRad).toFloat()
-                                        val xOffset = radius * cosVal
-                                        val yOffset = radius * sinVal * 0.5f // compressed Y coordinates
-                                        
-                                        // Depth scaling cues
-                                        val depthFactor = sinVal // goes from -1 (back) to 1 (front)
-                                        val scale = 0.85f + (depthFactor + 1f) * 0.15f
-                                        val alpha = 0.5f + (depthFactor + 1f) * 0.25f
-                                        
-                                        val isSelected = i == selectedSubNodeIndex
-                                        val subBorderTint = if (isSelected) RoyalGold else Color.White.copy(alpha = 0.4f)
-                                        val subBg = if (isSelected) RoyalGold.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.05f)
-                                        
-                                        Box(
-                                            modifier = Modifier
-                                                .offset(x = xOffset, y = yOffset)
-                                                .graphicsLayer {
-                                                    rotationX = -60f // counter-tilt to remain upright
-                                                    scaleX = scale
-                                                    scaleY = scale
-                                                    this.alpha = alpha
-                                                }
-                                                .size(38.dp)
-                                                .background(subBg, CircleShape)
-                                                .border(1.dp, subBorderTint, CircleShape)
-                                                .clip(CircleShape)
-                                                .clickable { selectedSubNodeIndex = i },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            val subDrawable = getDrawableForName(subNode.name)
-                                            val subIcon = getIconForName(subNode.name)
-                                            if (subDrawable != null) {
-                                                Image(
-                                                    painter = painterResource(id = subDrawable),
-                                                    contentDescription = subNode.name,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            } else if (subIcon != null) {
-                                                Icon(
-                                                    imageVector = subIcon,
-                                                    contentDescription = subNode.name,
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = subNode.name.split(" ").mapNotNull { it.firstOrNull() }.joinToString("").take(2).uppercase(),
-                                                    color = Color.White,
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            
+                            SolutionSubsystemGraph(
+                                node = selectedNode,
+                                selectedIndex = selectedSubNodeIndex,
+                                onSelect = { selectedSubNodeIndex = it },
+                            )
+
                             Spacer(modifier = Modifier.height(20.dp))
                             
                             // Selected Sub-node detailed inspector
@@ -1216,7 +1156,7 @@ fun SolutionEngineScreen(
                                     text = solutionEngineUnavailablePresentation(),
                                     color = RoyalGold.copy(alpha = 0.8f),
                                     fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = RoyalText,
                                     modifier = Modifier.padding(12.dp)
                                 )
                             }

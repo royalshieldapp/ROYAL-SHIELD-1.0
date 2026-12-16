@@ -19,6 +19,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import com.royalshield.app.ui.components.MatrixRainBackground
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.royalshield.app.features.networktools.NetworkToolkitViewModel
 import com.royalshield.app.ui.components.SpeedTestDialog
 import com.royalshield.app.ui.theme.RoyalGold
+import com.royalshield.app.ui.theme.RoyalText
 
 private data class NetworkTool(
     val title: String,
@@ -52,6 +60,7 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
 
     val wifiPermissions = remember {
         buildList {
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.NEARBY_WIFI_DEVICES)
         }.toTypedArray()
@@ -74,29 +83,42 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
         }
     }
 
-    val connectivity = listOf(
-        NetworkTool("Run health check", "Verify active network, validation, transport, and metering", Icons.Default.HealthAndSafety, NetworkAction.HEALTH),
-        NetworkTool("Run speed test", "Measure real backend download, upload, and latency", Icons.Default.Speed, NetworkAction.SPEED),
-        NetworkTool("DNS Benchmark", "Compare Cloudflare, Google, and AdGuard DNS-over-HTTPS", Icons.Default.Dns, NetworkAction.DNS_BENCHMARK),
-        NetworkTool("Ping a target", "Measure TCP round-trip on ports 443 and 80", Icons.Default.NetworkPing, NetworkAction.PING),
-        NetworkTool("Start traceroute", "Trace up to 15 network hops when supported by Android", Icons.Default.Route, NetworkAction.TRACE),
-        NetworkTool("DNS Lookup", "Resolve IPv4 and IPv6 addresses using the active network", Icons.Default.Search, NetworkAction.DNS),
-        NetworkTool("Network configuration", "View local addresses, gateway, DNS, and interface", Icons.Default.Router, NetworkAction.DHCP),
-        NetworkTool("Wi-Fi Scanner", "List nearby SSIDs, signal strength, and security", Icons.Default.WifiFind, NetworkAction.WIFI)
-    )
-    val security = listOf(
-        NetworkTool("Find open ports", "Scan common TCP ports on a target you own", Icons.Default.LockOpen, NetworkAction.PORTS),
-        NetworkTool("Audit my router", "Check the local gateway for unsafe administrative services", Icons.Default.Router, NetworkAction.ROUTER),
-        NetworkTool("Find possible cameras", "Search your local /24 network for typical camera services", Icons.Default.Videocam, NetworkAction.CAMERAS)
-    )
+    val connectivity = remember { listOf(
+        NetworkTool("Health check", "Connection & validation", Icons.Default.HealthAndSafety, NetworkAction.HEALTH),
+        NetworkTool("Speed test", "Download, upload & ping", Icons.Default.Speed, NetworkAction.SPEED),
+        NetworkTool("DNS benchmark", "Compare three providers", Icons.Default.Dns, NetworkAction.DNS_BENCHMARK),
+        NetworkTool("TCP ping", "Response time", Icons.Default.NetworkPing, NetworkAction.PING),
+        NetworkTool("Traceroute", "Network path", Icons.Default.Route, NetworkAction.TRACE),
+        NetworkTool("DNS lookup", "IPv4 & IPv6 addresses", Icons.Default.Search, NetworkAction.DNS),
+        NetworkTool("Network info", "Gateway, IP & DNS", Icons.Default.Router, NetworkAction.DHCP),
+        NetworkTool("Wi-Fi scanner", "Signal & security", Icons.Default.WifiFind, NetworkAction.WIFI)
+    ) }
+    val security = remember { listOf(
+        NetworkTool("Open ports", "Authorized devices only", Icons.Default.LockOpen, NetworkAction.PORTS),
+        NetworkTool("Router audit", "Local gateway checks", Icons.Default.Router, NetworkAction.ROUTER),
+        NetworkTool("Camera discovery", "Possible devices on your network", Icons.Default.Videocam, NetworkAction.CAMERAS)
+    ) }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF080A0F))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
-                Text("NETWORK TOOLKIT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        val density = LocalDensity.current
+        val columns = (maxWidth.value / (164f * density.fontScale.coerceAtLeast(1f))).toInt().coerceIn(1, 4)
+        key(maxWidth, maxHeight) {
+            MatrixRainBackground(color = RoyalGold, fontSize = with(density) { 12.dp.toPx() }, columnWidthDp = 17)
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .46f)))
+        Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack, modifier = Modifier.border(1.dp, RoyalGold.copy(.6f), RoundedCornerShape(24.dp))) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = RoyalGold)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text("ROYAL SHIELD", fontFamily = RoyalText, color = Color(0xFFE9C577), fontSize = 10.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+                    Text("NETWORK TOOLKIT", fontFamily = RoyalText, color = RoyalGold, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                }
             }
-            ToolSection("VERIFY YOUR INTERNET CONNECTIVITY", connectivity, state.isRunning) { action ->
+            ToolSection("CONNECTIVITY", connectivity, columns, state.isRunning) { action ->
                 when (action) {
                     NetworkAction.HEALTH -> vm.runHealthCheck()
                     NetworkAction.SPEED -> showSpeedTest = true
@@ -107,7 +129,7 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(18.dp))
-            ToolSection("IMPROVE YOUR NETWORK SECURITY", security, state.isRunning) { action ->
+            ToolSection("NETWORK SECURITY", security, columns, state.isRunning) { action ->
                 when (action) {
                     NetworkAction.PORTS -> inputAction = action
                     NetworkAction.ROUTER, NetworkAction.CAMERAS -> confirmationAction = action
@@ -124,7 +146,7 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     CircularProgressIndicator(color = RoyalGold)
                     Spacer(Modifier.height(14.dp))
-                    Text("Running secure diagnostic…", color = Color.White)
+                    Text("Running diagnostic…", color = RoyalGold)
                 }
             }
         }
@@ -167,10 +189,10 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
         }
         AlertDialog(
             onDismissRequest = { confirmationAction = null },
-            containerColor = Color(0xFF11151D),
+            containerColor = Color(0xFF12100C),
             title = { Text(title, color = RoyalGold) },
             text = { Text(message, color = Color.White) },
-            dismissButton = { TextButton(onClick = { confirmationAction = null }) { Text("CANCEL") } },
+            dismissButton = { TextButton(onClick = { confirmationAction = null }) { Text("CANCEL", color = Color(0xFFE9C577)) } },
             confirmButton = {
                 TextButton(onClick = {
                     confirmationAction = null
@@ -188,7 +210,7 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
     state.result?.let { result ->
         AlertDialog(
             onDismissRequest = vm::clearResult,
-            containerColor = Color(0xFF11151D),
+            containerColor = Color(0xFF12100C),
             title = { Text(result.title, color = if (result.success) RoyalGold else Color(0xFFFF6B6B)) },
             text = {
                 Column(
@@ -202,28 +224,57 @@ fun NetworkToolkitScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ToolSection(title: String, tools: List<NetworkTool>, isRunning: Boolean, onAction: (NetworkAction) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(Color(0xFF151B24), RoundedCornerShape(18.dp))
-            .border(1.dp, RoyalGold.copy(alpha = .22f), RoundedCornerShape(18.dp)).padding(16.dp)
-    ) {
-        Text(title, color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
-        Spacer(Modifier.height(14.dp))
-        tools.forEach { tool ->
-            Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().background(Color(0xFF252D39), RoundedCornerShape(10.dp))
-                        .clickable(enabled = !isRunning) { onAction(tool.action) }.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(tool.icon, null, tint = RoyalGold, modifier = Modifier.size(25.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(tool.title, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Icon(Icons.Default.ChevronRight, null, tint = Color.Gray)
+private fun ToolSection(
+    title: String,
+    tools: List<NetworkTool>,
+    columns: Int,
+    isRunning: Boolean,
+    onAction: (NetworkAction) -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, fontFamily = RoyalText, color = RoyalGold, fontWeight = FontWeight.Black, fontSize = 14.sp, letterSpacing = 1.sp)
+            HorizontalDivider(Modifier.weight(1f), color = RoyalGold.copy(.42f))
+        }
+        tools.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { tool ->
+                    ToolkitCard(tool, Modifier.weight(1f).fillMaxHeight(), !isRunning) { onAction(tool.action) }
                 }
-                Text(tool.description, color = Color.White.copy(alpha = .62f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 7.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun ToolkitCard(tool: NetworkTool, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    val highlight = Color(0xFFFFE7A2)
+    val rim = Brush.linearGradient(listOf(highlight, RoyalGold, Color(0xFF805916), RoyalGold))
+    Column(
+        modifier.clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xEC211B0D), Color(0xF3070707))))
+            .border(1.5.dp, rim, shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(78.dp).drawBehind {
+                val radius = 32.dp.toPx()
+                drawCircle(Brush.radialGradient(listOf(RoyalGold.copy(.28f), Color.Transparent), center, radius * 1.8f), radius * 1.8f)
+                drawCircle(rim, radius, style = Stroke(1.2.dp.toPx()))
+                drawCircle(RoyalGold.copy(.25f), radius + 5.dp.toPx(), style = Stroke(.8.dp.toPx()))
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(tool.icon, null, tint = RoyalGold, modifier = Modifier.size(36.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(tool.title.uppercase(), fontFamily = RoyalText, color = RoyalGold, fontSize = 13.sp, lineHeight = 16.sp,
+            fontWeight = FontWeight.Black, modifier = Modifier.fillMaxWidth())
+        Text(tool.description, color = Color(0xFFE0C895), fontSize = 12.sp, lineHeight = 16.sp,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
     }
 }
 
@@ -232,18 +283,24 @@ private fun HostInputDialog(title: String, actionLabel: String, onDismiss: () ->
     var host by remember(title) { mutableStateOf("example.com") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF11151D),
+        containerColor = Color(0xFF12100C),
         title = { Text(title, color = RoyalGold) },
         text = {
             OutlinedTextField(
                 value = host,
                 onValueChange = { host = it.take(253) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = RoyalGold, focusedLabelColor = RoyalGold, cursorColor = RoyalGold,
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    unfocusedLabelColor = RoyalGold, focusedSupportingTextColor = Color.LightGray,
+                    unfocusedSupportingTextColor = Color.LightGray
+                ),
                 label = { Text("Hostname or IPv4") },
                 supportingText = { Text("Do not enter a URL path or credentials") },
                 singleLine = true
             )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL", color = Color(0xFFE9C577)) } },
         confirmButton = { TextButton(onClick = { onRun(host.trim()) }, enabled = host.isNotBlank()) { Text(actionLabel, color = RoyalGold) } }
     )
 }
