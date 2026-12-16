@@ -115,10 +115,12 @@ fun VirtualAgentDialog(
     // Speech Recognizer
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     DisposableEffect(context) {
-        val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+        val recognizer = runCatching {
+            if (SpeechRecognizer.isRecognitionAvailable(context)) SpeechRecognizer.createSpeechRecognizer(context) else null
+        }.getOrNull()
         speechRecognizer = recognizer
         onDispose {
-            recognizer.destroy()
+            recognizer?.destroy()
         }
     }
 
@@ -138,6 +140,10 @@ fun VirtualAgentDialog(
     }
 
     fun startListening() {
+        if (speechRecognizer == null) {
+            android.widget.Toast.makeText(context, "Speech recognition unavailable. Type your question.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return
@@ -275,7 +281,7 @@ fun VirtualAgentDialog(
                     if (uiState.messages.isEmpty()) {
                         item {
                             Text(
-                                text = "Habla o escribe tu consulta. El asistente de Royal Shield te responderá con voz y texto en tiempo real.",
+                                text = "Escribe tu consulta sin incluir contraseñas ni datos privados. La respuesta depende del servicio de asistencia.",
                                 color = Color.Gray,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(8.dp)
@@ -289,6 +295,14 @@ fun VirtualAgentDialog(
                                 tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "click_${message.id}")
                             }
                         )
+                    }
+                    if (uiState.messages.lastOrNull()?.role == AssistantMessageRole.ERROR) {
+                        item {
+                            androidx.compose.material3.TextButton(onClick = {
+                                uiState.messages.lastOrNull { it.role == AssistantMessageRole.USER }
+                                    ?.let { viewModel.sendMessage(it.text) }
+                            }) { Text("RETRY", color = RoyalGold) }
+                        }
                     }
                     if (uiState.isSending) {
                         item {
