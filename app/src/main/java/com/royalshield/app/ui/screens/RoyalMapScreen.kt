@@ -614,6 +614,7 @@ fun RoyalMapScreen(
         RoyalMapHeader(
             onBack = onBack,
             onOpenAgent = { showAgentDialog = true },
+            onChooseIcon = { showIcons = true },
             onCenter = center@{
                 if (following) {
                     browsing = false
@@ -1089,6 +1090,7 @@ private fun RoyalMapHeader(
     lastGpsUpdate: String,
     isDarkMode: Boolean,
     onToggleDarkMode: () -> Unit,
+    onChooseIcon: () -> Unit,
     onOpenAgent: () -> Unit = {}
 ) {
     Row(
@@ -1116,7 +1118,7 @@ private fun RoyalMapHeader(
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = RoyalGold)
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text("ROYAL MAP PRO", color = RoyalGold, fontWeight = FontWeight.Black, fontSize = 15.sp, letterSpacing = 1.6.sp)
+            Text("ROYAL MAP PRO", color = RoyalGold, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("Forecast: $forecast · GPS $lastGpsUpdate", color = Color(0xFFF0EAD6).copy(alpha = 0.72f), fontSize = 11.sp, maxLines = 2)
         }
         IconButton(
@@ -1140,6 +1142,9 @@ private fun RoyalMapHeader(
                 tint = if (isDarkMode) RoyalGold else Color.White,
                 modifier = Modifier.size(18.dp)
             )
+        }
+        IconButton(onClick = onChooseIcon, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Default.Palette, contentDescription = "Navigation icon", tint = RoyalGold)
         }
         IconButton(onClick = onCenter) {
             Icon(Icons.Default.MyLocation, contentDescription = "Center", tint = RoyalGold)
