@@ -159,7 +159,11 @@ fun VpnScreen(
     var selectedTab by remember { mutableStateOf(VpnTab.WorldMap) }
 
     fun handleVpnFailure(error: Throwable) {
-        val message = error.message ?: "VPN request failed"
+        val message = when (error) {
+            is java.net.SocketTimeoutException -> "VPN server timed out."
+            is VpnConfigurationException -> error.message ?: "VPN configuration unavailable."
+            else -> "Could not retrieve a valid VPN profile."
+        }
         vpnNotice = message
         if (error is VpnConfigurationException && error.code.contains("NOT_CONFIGURED")) {
             vpnManager.setMissingConfig()
@@ -183,6 +187,9 @@ fun VpnScreen(
                     handleVpnFailure(error)
                 }
             }
+        } else {
+            vpnNotice = "Android VPN permission denied. Tap connect to retry."
+            vpnManager.setError(vpnNotice.orEmpty())
         }
     }
 
@@ -206,7 +213,8 @@ fun VpnScreen(
         }
     }
 
-    LaunchedEffect(hasVpnAccess) {
+    var refresh by remember { mutableStateOf(0) }
+    LaunchedEffect(hasVpnAccess, refresh) {
         if (!hasVpnAccess) return@LaunchedEffect
 
         isFetchingConfig = true
@@ -221,6 +229,10 @@ fun VpnScreen(
                 handleVpnFailure(error)
             }
 
+        if (backendAvailable != true) {
+            isFetchingConfig = false
+            return@LaunchedEffect
+        }
         vpnProfileRepository.getVpnServers()
             .onSuccess { servers ->
                 val mappedServers = servers.map { it.toVpnServer() }
@@ -326,7 +338,10 @@ fun VpnScreen(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
-                    vpnNotice?.let { notice ->
+                    ((vpnState as? VpnState.Error)?.message ?: vpnNotice)?.let { notice ->
+                        if (!isFetchingConfig && vpnState !is VpnState.Connected) {
+                            TextButton(onClick = { refresh++ }) { Text("RETRY SERVER CHECK", color = AurumGoldSoft) }
+                        }
                         Spacer(modifier = Modifier.height(13.dp))
                         Text(
                             text = notice,

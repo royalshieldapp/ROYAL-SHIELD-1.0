@@ -41,7 +41,7 @@ class VpnProfileRepository(context: Context) {
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(85, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
@@ -158,19 +158,16 @@ class VpnProfileRepository(context: Context) {
     private fun executeJson(request: Request): JSONObject {
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
-            val json = if (body.isBlank()) JSONObject() else JSONObject(body)
+            val json = runCatching { JSONObject(body) }.getOrNull()
 
             if (!response.isSuccessful) {
-                val errorJson = json.optJSONObject("detail") ?: json
+                val errorJson = json?.optJSONObject("detail") ?: json ?: JSONObject()
                 throw VpnConfigurationException(
                     code = errorJson.optString("code", "HTTP_${response.code}"),
-                    message = errorJson.optString(
-                        "message",
-                        errorJson.optString("error", "VPN request failed")
-                    )
+                    message = "VPN request failed (HTTP ${response.code})"
                 )
             }
-            return json
+            return json ?: throw VpnConfigurationException("INVALID_RESPONSE", "Invalid VPN response")
         }
     }
 

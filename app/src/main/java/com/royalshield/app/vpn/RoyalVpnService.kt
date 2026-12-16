@@ -55,7 +55,7 @@ class RoyalVpnService : VpnService() {
             }
             ACTION_DISCONNECT -> disconnect()
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun establishVpn(configText: String) {
@@ -68,8 +68,20 @@ class RoyalVpnService : VpnService() {
                     startForeground(NOTIFICATION_ID, createNotification())
                 }
 
+                val started = System.currentTimeMillis()
                 val state = backend.setState(tunnel, Tunnel.State.UP, config)
                 if (state == Tunnel.State.UP) {
+                    val verified = kotlinx.coroutines.withTimeoutOrNull(25_000L) {
+                        while (isActive) {
+                            val stats = backend.getStatistics(tunnel)
+                            if (stats.peers().any { (stats.peer(it)?.latestHandshakeEpochMillis() ?: 0L) >= started }) {
+                                return@withTimeoutOrNull true
+                            }
+                            delay(500)
+                        }
+                        false
+                    }
+                    if (verified != true) throw java.net.SocketTimeoutException()
                     sendBroadcast(Intent(ACTION_VPN_CONNECTED).setPackage(packageName))
                     startStatsLoop()
                     Log.i(TAG, "WireGuard VPN started successfully")
@@ -77,10 +89,12 @@ class RoyalVpnService : VpnService() {
                     throw IllegalStateException("WireGuard backend returned state $state")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error starting WireGuard VPN", e)
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                runCatching { backend.setState(tunnel, Tunnel.State.DOWN, null) }
+                Log.e(TAG, "WireGuard connection failed")
                 sendBroadcast(Intent(ACTION_VPN_ERROR).apply {
                     setPackage(packageName)
-                    putExtra("error", e.message ?: "Failed to establish WireGuard VPN")
+                    putExtra("error", if (e is java.net.SocketTimeoutException) "No WireGuard handshake. Check the server and retry." else "WireGuard could not establish the tunnel.")
                 })
                 stopSelf()
             }
@@ -147,8 +161,8 @@ class RoyalVpnService : VpnService() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.img_icon_shield_gold)
-            .setContentTitle("Royal Shield VPN Active")
-            .setContentText("Your WireGuard tunnel is active.")
+            .setContentTitle("Royal Shield VPN")
+            .setContentText("WireGuard connection service")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOngoing(true)
