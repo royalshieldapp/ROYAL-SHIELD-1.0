@@ -48,3 +48,22 @@ def test_url_scan_rejects_non_http_input_before_provider_call(monkeypatch):
     )
 
     assert response.status_code == 422
+
+
+def test_file_hash_scan_requires_firebase_authentication():
+    response = TestClient(make_app()).post(
+        "/api/v1/scan/file-hash",
+        json={"hash": "0" * 64},
+    )
+
+    assert response.status_code == 401
+
+
+def test_file_hash_scan_reports_missing_server_key(monkeypatch):
+    monkeypatch.delenv("VIRUSTOTAL_API_KEY", raising=False)
+    app = make_app()
+    app.dependency_overrides[require_firebase_uid] = lambda: "test-firebase-uid"
+
+    response = TestClient(app).post("/api/v1/scan/file-hash", json={"hash": "0" * 64})
+
+    assert response.status_code == 503

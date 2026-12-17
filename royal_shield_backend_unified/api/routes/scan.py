@@ -6,9 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, HttpUrl
 from typing import Optional, Dict
 from datetime import datetime, timezone
+from collections import OrderedDict
 import httpx
 import os
 import logging
+import time
 
 from services.data_ingestion.storage import store_cyber_threats
 from api.security.firebase_auth import require_firebase_uid
@@ -18,6 +20,25 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/scan", tags=["Security Scan"])
 
 VT_BASE = "https://www.virustotal.com/api/v3"
+FILE_HASH_COOLDOWN_SECONDS = 15
+MAX_FILE_HASH_RATE_LIMIT_ENTRIES = 4096
+_file_hash_requests: OrderedDict[str, float] = OrderedDict()
+
+
+def _enforce_file_hash_limit(uid: str) -> None:
+    now = time.monotonic()
+    while _file_hash_requests:
+        oldest = next(iter(_file_hash_requests.values()))
+        if now - oldest < FILE_HASH_COOLDOWN_SECONDS:
+            break
+        _file_hash_requests.popitem(last=False)
+    if uid in _file_hash_requests or len(_file_hash_requests) >= MAX_FILE_HASH_RATE_LIMIT_ENTRIES:
+        raise HTTPException(
+            status_code=429,
+            detail="File reputation rate limit reached. Please retry shortly.",
+            headers={"Retry-After": str(FILE_HASH_COOLDOWN_SECONDS)},
+        )
+    _file_hash_requests[uid] = now
 
 
 def _vt_headers() -> dict:
@@ -186,19 +207,17 @@ async def get_scan_result(
 
 
 @router.post("/file-hash", response_model=FileHashResponse)
-async def check_file_hash(request: FileHashRequest):
+async def check_file_hash(request: FileHashRequest, uid: str = Depends(require_firebase_uid)):
     """
     Look up a file hash (MD5/SHA1/SHA256) in VirusTotal.
 
     Returns last known scan result for that hash.
     """
     _check_vt_key()
-
-    if not request.hash:
-        raise HTTPException(status_code=400, detail="hash is required")
+    _enforce_file_hash_limit(uid)
 
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=7.0) as client:
             response = await client.get(
                 f"{VT_BASE}/files/{request.hash}",
                 headers=_vt_headers()
@@ -249,7 +268,9 @@ async def check_file_hash(request: FileHashRequest):
 
     except httpx.HTTPStatusError as e:
         logger.error("VirusTotal hash lookup failed with HTTP %s", e.response.status_code)
-        raise HTTPException(status_code=500, detail="Failed to look up file hash")
+        if e.response.status_code == 429:
+            raise HTTPException(status_code=429, detail="File reputation quota temporarily unavailable") from None
+        raise HTTPException(status_code=503, detail="File reputation service unavailable") from None
     except Exception as e:
-        logger.error(f"VirusTotal hash error: {e}")
-        raise HTTPException(status_code=500, detail="Failed to look up file hash")
+        logger.error("VirusTotal hash lookup failed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail="File reputation service unavailable") from None
