@@ -854,7 +854,7 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         FeatureCard(
-                            title = "SMS Phishing",
+                            title = "Message Shield",
                             icon = Icons.Filled.Message,
                             imageRes = RoyalIcons.SmsPhishing,
                             neonColor = Color.Red,

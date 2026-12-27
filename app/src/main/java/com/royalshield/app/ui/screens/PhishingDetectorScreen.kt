@@ -74,11 +74,19 @@ fun PhishingDetectorScreen(onBack: () -> Unit) {
 
             // Header
             Text(
-                text = "SMS / Link Analysis",
+                text = "Message Shield",
                 style = MaterialTheme.typography.headlineSmall,
                 color = RoyalGold,
                 fontWeight = FontWeight.Bold
             )
+            Button(
+                onClick = {
+                    context.startActivity(android.content.Intent(context, com.royalshield.app.MessageGuardActivity::class.java))
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = Color.Black),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Revisar correo o SMS en este dispositivo") }
+            Spacer(Modifier.height(16.dp))
             // Header Image
             Image(
                 painter = painterResource(id = R.drawable.bg_cyber_gold),
@@ -94,7 +102,7 @@ fun PhishingDetectorScreen(onBack: () -> Unit) {
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                "Paste the suspicious message here:",
+                "Análisis de enlaces · Esta opción puede enviar la primera URL a VirusTotal. Para mensajes privados usa la revisión local de arriba.",
                 color = Color.Gray,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(bottom = 16.dp)

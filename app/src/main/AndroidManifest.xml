@@ -82,6 +82,15 @@
     <activity android:name=".DiscreteModeActivity" android:exported="false" android:screenOrientation="portrait" android:label="Discrete Mode" />
     <!-- Google Login Activity -->
     <activity android:name=".GoogleSignInActivity" android:exported="false" android:label="Login with Google" android:parentActivityName=".MainActivity" />
+    <activity android:name=".MessageGuardActivity" android:exported="true"
+        android:label="Royal Shield · Revisar mensaje" android:windowSoftInputMode="adjustResize"
+        android:excludeFromRecents="true" android:taskAffinity="">
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+    </activity>
     <!-- Security Activity -->
     <activity android:name=".SecurityActivity" android:exported="false" android:label="Security Center" android:parentActivityName=".MainActivity" />
     <!-- SOS Event History Activity -->
