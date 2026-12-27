@@ -1,6 +1,7 @@
 package com.royalshield.app.ui.viewmodels
 
 import android.content.Context
+import com.royalshield.app.AppLanguage
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognitionListener
@@ -38,7 +39,7 @@ enum class VoiceAgentState {
 
 data class VoiceAgentUiState(
     val state: VoiceAgentState = VoiceAgentState.IDLE,
-    val statusText: String = "Toca el orbe para hablar...",
+    val statusText: String = "Tap the orb to speak.",
     val userTranscription: String = "",
     val agentReply: String = "",
     val rmsdB: Float = 0f,
@@ -250,7 +251,7 @@ Prioritize accurate information, privacy, security, and natural interaction.
             val lang = when (_uiState.value.preferredLanguage) {
                 "es" -> "es-ES"
                 "en" -> "en-US"
-                else -> Locale.getDefault().toLanguageTag()
+                else -> resolveTtsLocale().toLanguageTag()
             }
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
@@ -345,7 +346,7 @@ Prioritize accurate information, privacy, security, and natural interaction.
 
             // Compose message with factual status when relevant
             val finalMessage = if (isSecurityQuery) {
-                "$factualContext\n\nPregunta del usuario: $query"
+                "$factualContext\n\nUser question: $query"
             } else {
                 query
             }
@@ -399,7 +400,11 @@ Prioritize accurate information, privacy, security, and natural interaction.
         history: List<AssistantHistoryEntry>
     ): AssistantRepositoryResult {
         return sender?.invoke(message, history)
-            ?: AssistantRepository().sendMessage(message, history, SYSTEM_PROMPT)
+            ?: AssistantRepository().sendMessage(
+                message,
+                history,
+                SYSTEM_PROMPT + if (isSpanishPreferred()) "\nReply in professional Spanish." else "\nReply in professional English."
+            )
     }
 
     private fun handleDirectNavigation(destination: VoiceDestination, query: String) {
@@ -522,7 +527,7 @@ Prioritize accurate information, privacy, security, and natural interaction.
             ?: appContext?.let { RoyalShieldSystemContext.getRealStatus(it) }
             ?: RealSystemSecurityStatus(
                 isSystemArmed = true,
-                vpnStateDescription = "Desconectado",
+                vpnStateDescription = "Disconnected",
                 isVpnConnected = false,
                 voiceCallsScreened = 0,
                 voiceThreatsBlocked = 0,
@@ -582,7 +587,7 @@ Prioritize accurate information, privacy, security, and natural interaction.
         return when (_uiState.value.preferredLanguage) {
             "es" -> true
             "en" -> false
-            else -> Locale.getDefault().language.lowercase().startsWith("es")
+            else -> appContext?.let(AppLanguage::current) == "es"
         }
     }
 
@@ -590,7 +595,7 @@ Prioritize accurate information, privacy, security, and natural interaction.
         return when (_uiState.value.preferredLanguage) {
             "es" -> Locale.forLanguageTag("es-ES")
             "en" -> Locale.US
-            else -> Locale.getDefault()
+            else -> Locale.forLanguageTag(appContext?.let(AppLanguage::current) ?: "en")
         }
     }
 

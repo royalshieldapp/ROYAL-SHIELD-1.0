@@ -1,5 +1,6 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.theme.RoyalText
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -21,7 +22,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -59,7 +59,7 @@ fun AiScriptLabScreen(onBack: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Terminal, contentDescription = null, tint = RoyalGold)
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text("AI Script Lab", fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                            Text("AI Script Lab", fontWeight = FontWeight.Bold, fontFamily = RoyalText)
                         }
                     },
                     navigationIcon = {
@@ -221,7 +221,7 @@ fun AiScriptLabScreen(onBack: () -> Unit) {
                                 text = generatedScript,
                                 color = Color(0xFFBBBBBB),
                                 fontSize = 13.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = RoyalText,
                                 lineHeight = 20.sp
                             )
                         }

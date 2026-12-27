@@ -33,11 +33,7 @@ object PreferencesManager {
     private const val KEY_LOCATION_TIMELINE = "key_location_timeline"
     private const val KEY_VIRUSTOTAL_API_KEY = "key_virustotal_api_key"
     private const val KEY_ALIENVAULT_API_KEY = "key_alienvault_api_key"
-    private const val KEY_TWILIO_ACCOUNT_SID = "key_twilio_account_sid"
-    private const val KEY_TWILIO_AUTH_TOKEN = "key_twilio_auth_token"
-    private const val KEY_TWILIO_FROM_NUMBER = "key_twilio_from_number"
-    private const val KEY_DID_API_KEY = "key_did_api_key"
-    private const val KEY_DID_AGENT_ID = "key_did_agent_id"
+    private const val KEY_DID_SHARE_LINK = "key_did_share_link"
 
     // System Configurations
     private const val KEY_DARK_MODE_ENABLED = "key_dark_mode_enabled"
@@ -146,11 +142,13 @@ object PreferencesManager {
         val phone: String
     )
     
-    fun addEmergencyContact(contact: EmergencyContact) {
+    fun addEmergencyContact(contact: EmergencyContact) = addEmergencyContacts(listOf(contact))
+
+    fun addEmergencyContacts(contacts: List<EmergencyContact>) {
         if (!isInitialized()) return
 
         val currentContacts = getEmergencyContacts().toMutableList()
-        currentContacts.add(contact)
+        currentContacts.addAll(contacts)
         val jsonArray = JSONArray()
         currentContacts.forEach { c ->
             val jsonContact = JSONObject().apply {
@@ -162,6 +160,15 @@ object PreferencesManager {
         }
         // Contactos de emergencia son sensibles → securePrefs
         securePrefs.edit().putString(KEY_EMERGENCY_CONTACTS, jsonArray.toString()).apply()
+    }
+
+    private const val FAVORITE_CONTACT_ID = "favorite_contact_id"
+
+    fun getFavoriteContactId(): String? =
+        if (isInitialized()) securePrefs.getString(FAVORITE_CONTACT_ID, null) else null
+
+    fun setFavoriteContactId(id: String?) {
+        if (isInitialized()) securePrefs.edit().putString(FAVORITE_CONTACT_ID, id).apply()
     }
 
     fun getEmergencyContacts(): List<EmergencyContact> {
@@ -183,7 +190,8 @@ object PreferencesManager {
                 )
             }
             
-            contacts
+            val favorite = getFavoriteContactId()
+            contacts.sortedByDescending { it.id == favorite }
         } catch (e: Exception) {
             Log.e("PreferencesManager", "Error parsing emergency contacts")
             emptyList()
@@ -194,6 +202,7 @@ object PreferencesManager {
         if (!isInitialized()) return
         val currentContacts = getEmergencyContacts().toMutableList()
         currentContacts.removeAll { it.id == contactId }
+        if (getFavoriteContactId() == contactId) setFavoriteContactId(null)
         val jsonArray = JSONArray()
         currentContacts.forEach { c ->
             val jsonContact = JSONObject().apply {
@@ -334,58 +343,15 @@ object PreferencesManager {
         return if (key.isNullOrBlank()) BuildConfig.ALIENVAULT_API_KEY.ifBlank { null } else key
     }
 
-    // ===== Twilio Credentials (SENSIBLE → securePrefs) =====
-
-    fun saveTwilioAccountSid(sid: String) {
-        if (isInitialized()) securePrefs.edit().putString(KEY_TWILIO_ACCOUNT_SID, sid).apply()
-    }
-
-    fun getTwilioAccountSid(): String? {
-        if (!isInitialized()) return BuildConfig.TWILIO_ACCOUNT_SID.ifBlank { null }
-        val sid = securePrefs.getString(KEY_TWILIO_ACCOUNT_SID, null)
-        return if (sid.isNullOrBlank()) BuildConfig.TWILIO_ACCOUNT_SID.ifBlank { null } else sid
-    }
-
-    fun saveTwilioAuthToken(token: String) {
-        if (isInitialized()) securePrefs.edit().putString(KEY_TWILIO_AUTH_TOKEN, token).apply()
-    }
-
-    fun getTwilioAuthToken(): String? {
-        if (!isInitialized()) return BuildConfig.TWILIO_AUTH_TOKEN.ifBlank { null }
-        val token = securePrefs.getString(KEY_TWILIO_AUTH_TOKEN, null)
-        return if (token.isNullOrBlank()) BuildConfig.TWILIO_AUTH_TOKEN.ifBlank { null } else token
-    }
-
-    fun saveTwilioFromNumber(number: String) {
-        if (isInitialized()) securePrefs.edit().putString(KEY_TWILIO_FROM_NUMBER, number).apply()
-    }
-
-    fun getTwilioFromNumber(): String? {
+    fun getDidShareLink(): String? {
         if (!isInitialized()) return null
-        val number = securePrefs.getString(KEY_TWILIO_FROM_NUMBER, null)
-        return if (number.isNullOrBlank()) null else number
+        return (securePrefs as? EncryptedSharedPreferences)?.getString(KEY_DID_SHARE_LINK, null)
     }
 
-    // ===== D-ID API Key (SENSIBLE → securePrefs) =====
-
-    fun saveDidApiKey(key: String) {
-        if (isInitialized()) securePrefs.edit().putString(KEY_DID_API_KEY, key).apply()
-    }
-
-    fun getDidApiKey(): String? {
-        if (!isInitialized()) return BuildConfig.DID_API_KEY.ifBlank { null }
-        val key = securePrefs.getString(KEY_DID_API_KEY, null)
-        return if (key.isNullOrBlank()) BuildConfig.DID_API_KEY.ifBlank { null } else key
-    }
-
-    // ===== D-ID Agent ID (non-sensible, public ID) =====
-
-    fun saveDidAgentId(id: String) {
-        if (isInitialized()) prefs.edit().putString(KEY_DID_AGENT_ID, id).apply()
-    }
-
-    fun getDidAgentId(): String? {
-        return if (isInitialized()) prefs.getString(KEY_DID_AGENT_ID, "v2_agt_2oj6mK00") else "v2_agt_2oj6mK00"
+    fun saveDidShareLink(link: String?): Boolean {
+        if (!isInitialized()) return false
+        val store = securePrefs as? EncryptedSharedPreferences ?: return false
+        return store.edit().putString(KEY_DID_SHARE_LINK, link).commit()
     }
 
     // ===== Plan Tier Cache (for quick paywall checks) =====

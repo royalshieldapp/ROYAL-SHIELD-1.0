@@ -301,4 +301,14 @@
     <string name="analyze_installed_apps">Analyze Installed Apps</string>
     <string name="apps_scan_complete">App analysis completed. System secure.</string>
     <string name="status_updated">Status updated</string>
+    <string name="did_preview_title">Prueba de avatar D-ID</string>
+    <string name="did_preview_description">En D-ID Studio, abre el menú del agente y elige Compartir. Pega el enlace para probar el video, la voz y el chat en una pestaña del navegador. D-ID gestiona la conversación.</string>
+    <string name="did_preview_link">Enlace para compartir de D-ID Studio</string>
+    <string name="did_preview_paste">Pega el enlace completo</string>
+    <string name="did_preview_saved">Enlace guardado en este dispositivo</string>
+    <string name="did_preview_open">Abrir prueba del avatar</string>
+    <string name="did_preview_forget">Olvidar enlace guardado</string>
+    <string name="did_preview_invalid">Copia el enlace completo desde el menú Compartir de tu agente en D-ID Studio.</string>
+    <string name="did_preview_no_browser">Hace falta un navegador para abrir la prueba de D-ID.</string>
+    <string name="did_preview_storage_unavailable">El almacenamiento cifrado del enlace no está disponible en este dispositivo.</string>
 </resources>

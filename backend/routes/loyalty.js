@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { db, admin } = require('../config/firebase');
+const { db, FieldValue } = require('../config/firebase');
 
 function calculateTier(points) {
     if (points >= 1500) return 'Elite';
@@ -73,9 +73,9 @@ router.post('/points', async (req, res) => {
         
         // Use a transaction or increment to update safely
         await loyaltyRef.set({
-            points: admin.firestore.FieldValue.increment(points),
+            points: FieldValue.increment(points),
             lastAction: action,
-            lastUpdated: admin.firestore.FieldValue.serverTimestamp()
+            lastUpdated: FieldValue.serverTimestamp()
         }, { merge: true });
 
         const updatedDoc = await loyaltyRef.get();

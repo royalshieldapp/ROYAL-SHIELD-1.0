@@ -8,7 +8,7 @@ import com.royalshield.app.GpsLocationManager
 import com.royalshield.app.SoundDetector
 import com.royalshield.app.managers.SensorSOSManager
 import com.royalshield.app.managers.DestinationReminderManager
-import com.royalshield.app.managers.TwilioManager
+import com.royalshield.app.managers.SosSmsManager
 import com.royalshield.app.EmergencyCameraManager
 import com.royalshield.app.managers.PreferencesManager
 import com.royalshield.app.managers.AutomationEvaluator
@@ -30,7 +30,6 @@ class RoyalShieldService : LifecycleService() {
     private lateinit var gpsLocationManager: GpsLocationManager
     private lateinit var sensorSOSManager: SensorSOSManager
     private lateinit var destinationReminderManager: DestinationReminderManager
-    private lateinit var twilioManager: TwilioManager
     private lateinit var emergencyCameraManager: EmergencyCameraManager
     private val serviceScope = CoroutineScope(Dispatchers.IO + Job())
     private var automationJob: Job? = null
@@ -40,7 +39,6 @@ class RoyalShieldService : LifecycleService() {
         Log.d("RoyalShieldService", "Background service created.")
 
         // Initialize Managers
-        twilioManager = TwilioManager(this)
         destinationReminderManager = DestinationReminderManager(this)
         emergencyCameraManager = EmergencyCameraManager(this)
         emergencyCameraManager.initCamera(this)
@@ -195,16 +193,9 @@ class RoyalShieldService : LifecycleService() {
         }
 
         // 2. Send SMS
-        val phone = PreferencesManager.getEmergencyPhone()
-        if (!phone.isNullOrBlank()) {
-            twilioManager.sendEmergencySms(phone, "🚨 AUTOMATED SOS: Impact/Crash detected! Please check on me.") { success ->
-                if (success) {
-                    // Use MainLooper for Toast if called from background thread
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                         Toast.makeText(this, "SOS Sent via Sensors + Photo Capture!", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
+        val numbers = com.royalshield.app.SosManager.emergencyNumbers(this)
+        if (numbers.isNotEmpty()) {
+            SosSmsManager(this).send(numbers, "Royal Shield SOS: Impact detected. Please check on me.", impact = true)
         }
     }
 

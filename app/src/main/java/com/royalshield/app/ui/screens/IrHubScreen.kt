@@ -1,5 +1,6 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.theme.RoyalText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,7 +52,7 @@ fun IrHubScreen(
                         text = "INCIDENT RESPONSE", 
                         color = Color.White, 
                         fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = RoyalText,
                         letterSpacing = 1.5.sp
                     ) 
                 },
@@ -156,7 +156,7 @@ fun IrHubScreen(
                                     text = "DECLARE INCIDENT STATUS", 
                                     fontSize = 14.sp, 
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
+                                    fontFamily = RoyalText
                                 )
                             }
                         }
@@ -169,7 +169,7 @@ fun IrHubScreen(
                         color = Color.Gray, 
                         fontSize = 11.sp, 
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = RoyalText
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -185,7 +185,7 @@ fun IrHubScreen(
                 }
                 is IrHubUiState.Error -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("ERROR // ${state.message}", color = Color(0xFFFF1744), fontFamily = FontFamily.Monospace)
+                        Text("ERROR // ${state.message}", color = Color(0xFFFF1744), fontFamily = RoyalText)
                     }
                 }
             }
@@ -226,7 +226,7 @@ fun StatCard(label: String, value: String, icon: androidx.compose.ui.graphics.ve
                     color = Color.Gray, 
                     fontSize = 9.sp, 
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = RoyalText
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -234,7 +234,7 @@ fun StatCard(label: String, value: String, icon: androidx.compose.ui.graphics.ve
                     color = Color.White, 
                     fontSize = 22.sp, 
                     fontWeight = FontWeight.Black,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = RoyalText
                 )
             }
             Icon(
@@ -305,7 +305,7 @@ fun IncidentCard(incident: Incident, onClick: () -> Unit) {
                             color = statusColor,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = RoyalText,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -320,7 +320,7 @@ fun IncidentCard(incident: Incident, onClick: () -> Unit) {
                         text = incident.type.name, 
                         color = Color.Gray, 
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = RoyalText
                     )
                     if (incident.affectedAssets.isNotBlank()) {
                         Text(
@@ -358,7 +358,7 @@ fun CreateIncidentDialog(
                 text = "DECLARE INCIDENT", 
                 color = Color.White, 
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RoyalText,
                 fontSize = 18.sp
             ) 
         },
@@ -419,7 +419,7 @@ fun CreateIncidentDialog(
                     }
                 }
 
-                Text("Severity Level", color = Color.Gray, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text("Severity Level", color = Color.Gray, fontSize = 11.sp, fontFamily = RoyalText)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -483,12 +483,12 @@ fun CreateIncidentDialog(
                     contentColor = Color.Black
                 )
             ) {
-                Text("DEPLOY RESPONSE", fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                Text("DEPLOY RESPONSE", fontWeight = FontWeight.Bold, fontFamily = RoyalText)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { 
-                Text("CANCEL", color = Color.Gray, fontFamily = FontFamily.Monospace) 
+                Text("CANCEL", color = Color.Gray, fontFamily = RoyalText)
             }
         }
     )
@@ -509,7 +509,7 @@ fun EmptyState(message: String) {
                 text = message, 
                 color = Color.Gray, 
                 fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RoyalText,
                 fontSize = 13.sp
             )
         }

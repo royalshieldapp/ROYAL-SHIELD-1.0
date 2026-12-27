@@ -1,5 +1,6 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.theme.RoyalText
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,7 +27,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -415,7 +415,7 @@ fun MalwareScanHeroCard(modifier: Modifier = Modifier) {
                 text = matrixText,
                 color = Color(0xFF00FF00).copy(alpha = 0.4f),
                 fontSize = 9.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RoyalText,
                 lineHeight = 14.sp,
                 modifier = Modifier.padding(12.dp)
             )

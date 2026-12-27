@@ -6,10 +6,28 @@ import com.royalshield.app.features.riskprediction.data.models.RiskLevel
 import com.royalshield.app.features.trackingshield.data.RiskZone
 import com.royalshield.app.features.trackingshield.data.SafeZone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RoyalMapZonePresentationTest {
+
+    @Test
+    fun hiddenForecastCellKeepsItsIdentityWhenTheRiskLevelChanges() {
+        val cell = "8744a0d4cffffff"
+        assertEquals(
+            zoneVisibilityKey(RoyalMapLayer.FORECAST_LOW, cell),
+            zoneVisibilityKey(RoyalMapLayer.FORECAST_HIGH, cell),
+        )
+        assertNotEquals(
+            zoneVisibilityKey(RoyalMapLayer.SAFE, cell),
+            zoneVisibilityKey(RoyalMapLayer.FAMILY_RISK, cell),
+        )
+        assertNotEquals(
+            zoneVisibilityKey(RoyalMapLayer.FAMILY_RISK, cell),
+            zoneVisibilityKey(RoyalMapLayer.FORECAST_HIGH, cell),
+        )
+    }
 
     @Test
     fun existingForecastLevelsMapToRoyalShieldCategories() {

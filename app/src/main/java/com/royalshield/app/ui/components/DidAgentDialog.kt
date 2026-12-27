@@ -1,5 +1,8 @@
 package com.royalshield.app.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.royalshield.app.R
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -187,7 +190,7 @@ fun DidAgentDialog(
                         ) {
                             Icon(
                                 Icons.Default.DeleteSweep,
-                                contentDescription = "Limpiar memoria de conversación",
+                                contentDescription = stringResource(R.string.agent_clear_conversation),
                                 tint = Color.White.copy(alpha = 0.7f),
                                 modifier = Modifier.size(20.dp)
                             )
@@ -317,7 +320,7 @@ fun DidAgentDialog(
                         ) {
                             if (uiState.userTranscription.isNotEmpty()) {
                                 Text(
-                                    text = "Tú: \"${uiState.userTranscription}\"",
+                                    text = stringResource(R.string.agent_transcript_you, uiState.userTranscription),
                                     color = Color.White.copy(alpha = 0.8f),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
@@ -341,13 +344,13 @@ fun DidAgentDialog(
 
                     // Suggested Questions & Commands (horizontal scroll)
                     val suggestions = listOf(
-                        Pair("Oye, ¿cómo está mi protección?", Icons.Default.Security),
-                        Pair("¿Qué bolá con el escudo?", Icons.Default.Shield),
-                        Pair("¿Está el VPN activo?", Icons.Default.Lock),
-                        Pair("Escanear archivos", Icons.Default.Search),
-                        Pair("Escáner QR", Icons.Default.QrCodeScanner),
-                        Pair("Protocolo SOS", Icons.Default.Warning),
-                        Pair("Mapa de amenazas", Icons.Default.Map)
+                        Pair(stringResource(R.string.agent_prompt_status), Icons.Default.Security),
+                        Pair(stringResource(R.string.agent_prompt_settings), Icons.Default.Shield),
+                        Pair(stringResource(R.string.agent_prompt_vpn), Icons.Default.Lock),
+                        Pair(stringResource(R.string.agent_prompt_scan), Icons.Default.Search),
+                        Pair(stringResource(R.string.agent_prompt_qr), Icons.Default.QrCodeScanner),
+                        Pair(stringResource(R.string.agent_prompt_sos), Icons.Default.Warning),
+                        Pair(stringResource(R.string.agent_prompt_map), Icons.Default.Map)
                     )
 
                     Row(
@@ -413,7 +416,7 @@ fun DidAgentDialog(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
-                                    text = if (uiState.isContinuousMode) "Continuo: ON" else "Continuo: OFF",
+                                    text = if (uiState.isContinuousMode) stringResource(R.string.agent_hands_free_on) else stringResource(R.string.agent_hands_free_off),
                                     color = if (uiState.isContinuousMode) RoyalGold else Color.White.copy(alpha = 0.7f),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
@@ -445,7 +448,7 @@ fun DidAgentDialog(
                         ) {
                             Icon(
                                 imageVector = micIcon,
-                                contentDescription = if (uiState.state == VoiceAgentState.SPEAKING) "Interrumpir" else "Hablar",
+                                contentDescription = if (uiState.state == VoiceAgentState.SPEAKING) stringResource(R.string.agent_interrupt) else stringResource(R.string.agent_speak),
                                 tint = Color.Black,
                                 modifier = Modifier.size(28.dp)
                             )
@@ -467,7 +470,7 @@ fun DidAgentDialog(
                             }
                         ) {
                             Text(
-                                text = "Idioma: ${currentLang.uppercase()}",
+                                text = stringResource(R.string.agent_voice_language, currentLang.uppercase()),
                                 color = RoyalGold,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,

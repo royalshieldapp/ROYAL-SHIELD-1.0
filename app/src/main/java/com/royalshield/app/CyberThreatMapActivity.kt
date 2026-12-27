@@ -8,7 +8,6 @@ import androidx.core.app.ActivityCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.animation.*
@@ -47,7 +46,7 @@ import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.ui.theme.Royal_shieldTheme
 import kotlinx.coroutines.delay
 
-class CyberThreatMapActivity : ComponentActivity() {
+class CyberThreatMapActivity : LocalizedActivity() {
     
     // Initialize RiskMapViewModel
     private val riskViewModel: RiskMapViewModel by viewModels()
@@ -454,6 +453,7 @@ fun CyberThreatMapScreen(
             RiskExplanationSheet(
                 zoneDetails = riskState.selectedZone!!,
                 onDismiss = { riskViewModel.clearSelection() },
+                loadExplanation = riskViewModel::explainZone,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }

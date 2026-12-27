@@ -43,17 +43,11 @@ android {
         val admobAppId = "ca-app-pub-1586798082508064~3049764774"
         val admobBannerAdUnitId = "ca-app-pub-1586798082508064/2006218364"
         val avKey = localProps.getProperty("ALIENVAULT_API_KEY", "")
-        val twilioSid = localProps.getProperty("TWILIO_ACCOUNT_SID", "")
-        val twilioToken = localProps.getProperty("TWILIO_AUTH_TOKEN", "")
-        val didKey = localProps.getProperty("DID_API_KEY", "")
         val apiBaseUrl = localProps.getProperty("API_BASE_URL", "https://server-beckend.onrender.com")
         val loyaltyUrl = "${apiBaseUrl.trimEnd('/')}/api/v1/loyalty"
 
         buildConfigField("String", "GEMINI_API_KEY", "\"$geminiKey\"")
         buildConfigField("String", "ALIENVAULT_API_KEY", "\"$avKey\"")
-        buildConfigField("String", "TWILIO_ACCOUNT_SID", "\"$twilioSid\"")
-        buildConfigField("String", "TWILIO_AUTH_TOKEN", "\"$twilioToken\"")
-        buildConfigField("String", "DID_API_KEY", "\"$didKey\"")
         buildConfigField("String", "LOYALTY_API_URL", "\"$loyaltyUrl\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "ADMOB_BANNER_AD_UNIT_ID", "\"$admobBannerAdUnitId\"")
@@ -146,6 +140,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation("androidx.browser:browser:1.4.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.7.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
     implementation("androidx.lifecycle:lifecycle-service:2.7.0")

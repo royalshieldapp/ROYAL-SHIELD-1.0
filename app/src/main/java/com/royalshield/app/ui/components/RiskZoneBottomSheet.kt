@@ -1,5 +1,6 @@
 package com.royalshield.app.ui.components
 
+import com.royalshield.app.ui.theme.RoyalText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -14,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,7 +67,7 @@ fun RiskZoneBottomSheet(
                         text = "H3: " + zone.h3Cell,
                         color = Color.White.copy(alpha = 0.7f),
                         fontSize = 13.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = RoyalText
                     )
                 }
 
@@ -117,7 +117,7 @@ fun RiskZoneBottomSheet(
                     text = "Updated: " + zone.updatedAt,
                     color = Color.White.copy(alpha = 0.4f),
                     fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RoyalText,
                     modifier = Modifier.align(Alignment.End)
                 )
             }
@@ -167,7 +167,7 @@ private fun ZoneStatCard(
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace
+                fontFamily = RoyalText
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(

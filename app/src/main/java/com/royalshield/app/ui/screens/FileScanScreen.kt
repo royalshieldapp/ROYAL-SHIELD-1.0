@@ -1,9 +1,6 @@
 package com.royalshield.app.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -23,7 +20,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.royalshield.app.R
 import com.royalshield.app.managers.BillingManager
 import com.royalshield.app.ui.components.RoyalGoldButton
@@ -39,9 +35,15 @@ fun FileScanScreen(
     billingManager: BillingManager,
     onNavigateToPremium: () -> Unit
 ) {
+    val hasPremium by billingManager.hasPremiumAccess.collectAsState()
+    FileScanContent(onBack, onNavigateToPremium, requiresUpgrade = !hasPremium)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FileScanContent(onBack: () -> Unit, onNavigateToPremium: () -> Unit, requiresUpgrade: Boolean = false) {
     val viewModel: FileScanViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val scanState by viewModel.scanState.collectAsState()
-    val hasPremium by billingManager.hasPremiumAccess.collectAsState()
     val context = LocalContext.current
     var showUpgradeDialog by remember { mutableStateOf(false) }
 
@@ -49,12 +51,6 @@ fun FileScanScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri?.let { viewModel.scanFile(context, it) }
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) pickFileLauncher.launch("*/*")
     }
 
     // If threat detected, display full screen visual threat alert matching design
@@ -126,22 +122,13 @@ fun FileScanScreen(
                                 contentDescription = null,
                                 modifier = Modifier.size(120.dp)
                             )
+                            Text("Only the SHA-256 fingerprint is sent for a reputation check. The file stays on your device.",
+                                color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(.85f))
                             RoyalGoldButton(
                                 text = "Select File to Scan",
                                 onClick = {
-                                    if (!hasPremium) {
-                                        showUpgradeDialog = true
-                                    } else {
-                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
-                                                pickFileLauncher.launch("*/*")
-                                            } else {
-                                                permissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
-                                            }
-                                        } else {
-                                            pickFileLauncher.launch("*/*")
-                                        }
-                                    }
+                                    if (!requiresUpgrade) pickFileLauncher.launch("*/*")
+                                    else showUpgradeDialog = true
                                 },
                                 modifier = Modifier.fillMaxWidth(0.85f),
                                 height = 54.dp,
@@ -149,10 +136,17 @@ fun FileScanScreen(
                             )
                         }
                         is ScanState.Scanning -> {
-                            com.royalshield.app.ui.components.CyberLoadingIndicator(
-                                text = "Analyzing file hash...",
-                                size = 160.dp
-                            )
+                            val elapsed by viewModel.progress.collectAsState()
+                            Icon(Icons.Default.Shield, null, tint = RoyalGold, modifier = Modifier.size(68.dp))
+                            val bar = Modifier.fillMaxWidth(.82f).height(10.dp)
+                            if (elapsed < 1f) {
+                                Text("File review · " + (5 - (elapsed * 5).toInt()) + " s", color = RoyalGold)
+                                LinearProgressIndicator(progress = { elapsed }, modifier = bar, color = RoyalGold,
+                                    trackColor = Color(0xFF40341D))
+                            } else {
+                                Text("Waiting for the result…", color = RoyalGold)
+                                LinearProgressIndicator(modifier = bar, color = RoyalGold, trackColor = Color(0xFF40341D))
+                            }
                         }
                         is ScanState.ThreatDetected -> {
                             ThreatDetectedView(state.message) { viewModel.reset() }

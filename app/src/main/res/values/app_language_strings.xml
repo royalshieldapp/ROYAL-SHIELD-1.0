@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_language_title">App language</string>
+    <string name="app_language_description">Choose the language used in Royal Shield.</string>
+    <string name="agent_transcript_you">You: %1$s</string>
+    <string name="agent_voice_language">Voice: %1$s</string>
+    <string name="agent_clear_conversation">Clear conversation history</string>
+    <string name="agent_prompt_status">Check my protection status</string>
+    <string name="agent_prompt_settings">Open security settings</string>
+    <string name="agent_prompt_vpn">Open Royal VPN</string>
+    <string name="agent_prompt_scan">Open the file scanner</string>
+    <string name="agent_prompt_qr">Open the secure QR scanner</string>
+    <string name="agent_prompt_sos">Open SOS options</string>
+    <string name="agent_prompt_map">Open the threat map</string>
+    <string name="agent_hands_free_on">Hands-free: On</string>
+    <string name="agent_hands_free_off">Hands-free: Off</string>
+    <string name="agent_interrupt">Interrupt</string>
+    <string name="agent_speak">Speak</string>
+    <string name="agent_chat_listening">Listening…</string>
+    <string name="agent_chat_processing">Contacting the assistant…</string>
+    <string name="agent_chat_ready">Chat and voice ready</string>
+    <string name="agent_chat_voice">Voice playback</string>
+    <string name="agent_chat_privacy">Ask a security question. Keep passwords and personal information out of the conversation.</string>
+    <string name="agent_chat_waiting">Waiting for a response…</string>
+    <string name="agent_chat_dictation">Voice dictation</string>
+    <string name="agent_chat_listening_short">Listening…</string>
+    <string name="agent_chat_placeholder">Ask a security question…</string>
+    <string name="agent_chat_send">Send message</string>
+    <string name="agent_orb_setup">Security agent setting up protection</string>
+    <string name="agent_orb_active">Voice security agent</string>
+    <string name="agent_orb_listening">Security agent listening</string>
+</resources>

@@ -11,6 +11,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,7 +25,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.royalshield.app.features.riskprediction.data.remote.RiskFactor
+import com.royalshield.app.features.riskprediction.data.remote.PredictionExplanation
 import com.royalshield.app.features.riskprediction.data.remote.ZoneDetailsResponse
 import com.royalshield.app.ui.theme.RoyalGold
 
@@ -28,8 +33,16 @@ import com.royalshield.app.ui.theme.RoyalGold
 fun RiskExplanationSheet(
     zoneDetails: ZoneDetailsResponse,
     onDismiss: () -> Unit,
+    loadExplanation: suspend (String) -> Result<PredictionExplanation>,
     modifier: Modifier = Modifier
 ) {
+    val cell = zoneDetails.h3Cell
+    var explanation by remember(cell) { mutableStateOf<PredictionExplanation?>(null) }
+    var loading by remember(cell) { mutableStateOf(true) }
+    LaunchedEffect(cell) {
+        explanation = loadExplanation(cell).getOrNull()?.takeIf { it.h3Cell == cell }
+        loading = false
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -109,7 +122,6 @@ fun RiskExplanationSheet(
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
                 
-                // Natural Language Explanation
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                     shape = RoundedCornerShape(12.dp),
@@ -123,9 +135,12 @@ fun RiskExplanationSheet(
                             modifier = Modifier.size(20.dp).padding(top = 2.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
-                        // Simulated NL explanation based on data if not provided (mock for now if field missing)
                         Text(
-                            "High risk detected due to elevated violent crime reports in the last 7 days compared to 30-day average. Reduced lighting infrastructure reported in this sector.",
+                            explanation?.naturalLanguage ?: if (loading) {
+                                "Loading model explanation…"
+                            } else {
+                                "Model explanation unavailable for this zone."
+                            },
                             color = Color.White,
                             fontSize = 14.sp,
                             lineHeight = 20.sp
@@ -135,24 +150,23 @@ fun RiskExplanationSheet(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // CONTRIBUTING FACTORS
-            item {
-                Text(
-                    "CONTRIBUTING FACTORS",
-                    color = Color.Gray,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
+            explanation?.let { verifiedExplanation ->
+                item {
+                    Text(
+                        "ESTIMATED EVENT COUNT · MODEL CONTRIBUTIONS",
+                        color = Color.Gray,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
 
-                // Mock factors derived from stats if not direct list
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RiskFactorItem("Recent Crime Spike (7d)", 0.85f, true)
-                    RiskFactorItem("Historical Density", 0.60f, true)
-                    RiskFactorItem("Police Proximity", 0.30f, false) // False means mitigates risk
-                    RiskFactorItem("Environmental Hazards", 0.10f, true)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        verifiedExplanation.topFactors.forEach { factor ->
+                            RiskFactorItem(factor.feature.replace('_', ' '), factor.contribution)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
             
             // STATS GRID
@@ -247,8 +261,12 @@ fun RiskScoreCard(score: Double, level: String, trend: String) {
 }
 
 @Composable
-fun RiskFactorItem(name: String, impact: Float, isNegative: Boolean) {
-    val color = if (isNegative) Color(0xFFFF3B30) else Color(0xFF00E676)
+private fun RiskFactorItem(name: String, contribution: Double) {
+    val color = when {
+        contribution > 0 -> Color(0xFFFF3B30)
+        contribution < 0 -> Color(0xFF00E676)
+        else -> Color.Gray
+    }
     
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -258,7 +276,11 @@ fun RiskFactorItem(name: String, impact: Float, isNegative: Boolean) {
             .padding(12.dp)
     ) {
         Icon(
-            if (isNegative) Icons.Default.ArrowOutward else Icons.Default.ArrowDownward,
+            when {
+                contribution > 0 -> Icons.Default.ArrowOutward
+                contribution < 0 -> Icons.Default.ArrowDownward
+                else -> Icons.Default.TrendingFlat
+            },
             null,
             tint = color,
             modifier = Modifier.size(16.dp)
@@ -268,7 +290,9 @@ fun RiskFactorItem(name: String, impact: Float, isNegative: Boolean) {
             Text(name, color = Color.White, fontSize = 14.sp)
         }
         Text(
-            if (isNegative) "+${(impact*10).toInt()}%" else "-${(impact*10).toInt()}%",
+            java.text.NumberFormat.getNumberInstance().apply {
+                maximumFractionDigits = 3
+            }.format(contribution),
             color = color,
             fontWeight = FontWeight.Bold
         )

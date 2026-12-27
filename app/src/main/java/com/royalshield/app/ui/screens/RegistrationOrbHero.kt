@@ -55,7 +55,7 @@ import com.royalshield.app.ui.components.RoyalSecurityOrbState
 import com.royalshield.app.ui.components.registrationOrbMotionProfile
 import com.royalshield.app.ui.components.resolveOrbFrameBlend
 import com.royalshield.app.ui.components.resolveRegistrationOrbMotion
-import com.royalshield.app.ui.theme.Orbitron
+import com.royalshield.app.ui.theme.RoyalText
 import com.royalshield.app.ui.theme.RoyalGold
 import kotlinx.coroutines.launch
 
@@ -284,7 +284,7 @@ private fun RegistrationOrbHeroContent(
             color = Color(0xFFFFD66B),
             fontSize = 23.sp,
             lineHeight = 30.sp,
-            fontFamily = Orbitron,
+            fontFamily = RoyalText,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),

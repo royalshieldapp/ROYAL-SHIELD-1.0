@@ -66,9 +66,10 @@ class ProfileViewModel(
                 .onSuccess {
                     _uiState.update { it.copy(isSaving = false, successMessage = "Profile saved") }
                 }
-                .onFailure {
+                .onFailure { error ->
+                    val detail = error.localizedMessage?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
                     _uiState.update {
-                        it.copy(isSaving = false, errorMessage = "Unable to save profile")
+                        it.copy(isSaving = false, errorMessage = "Unable to save profile$detail")
                     }
                 }
         }

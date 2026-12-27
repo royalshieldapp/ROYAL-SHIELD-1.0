@@ -29,7 +29,8 @@ fun MatrixRainBackground(
     modifier: Modifier = Modifier,
     color: Color = Color(0xFF00FF00),
     fontSize: Float = 42f, // text size in pixels
-    columnWidthDp: Int = 18 // width of each column in dp
+    columnWidthDp: Int = 18, // width of each column in dp
+    backgroundColor: Color = Color.Black
 ) {
     val density = LocalDensity.current
     val columnWidthPx = remember(density, columnWidthDp) { with(density) { columnWidthDp.dp.toPx() } }
@@ -62,7 +63,7 @@ fun MatrixRainBackground(
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(backgroundColor)
     ) {
         // Read time to ensure recomposition of draw phase ONLY
         val currentTime = time

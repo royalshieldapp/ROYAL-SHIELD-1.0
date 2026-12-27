@@ -71,9 +71,17 @@ fun SettingsScreen(
     onNavigateToAdvancedSettings: () -> Unit = {},
     onNavigateToCourses: () -> Unit = {},
     onNavigateToFundamentals: () -> Unit = {},
-    onNavigateToReferral: () -> Unit = {}
+    onNavigateToReferral: () -> Unit = {},
+    onNavigateToVpnSettings: () -> Unit = {},
+    onNavigateToContacts: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    var localContacts by remember { mutableStateOf(false) }
+    if (localContacts) {
+        BackHandler { localContacts = false }
+        ContactsScreen(onBack = { localContacts = false })
+        return
+    }
     // Ensure PreferencesManager is initialized (safe to call multiple times if handled safely,
     // but better if global. Assuming it is safe or App-level init)
     // Here accessing properties directly might crash if not init.
@@ -114,7 +122,7 @@ fun SettingsScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            text = "Settings",
+                            text = androidx.compose.ui.res.stringResource(com.royalshield.app.R.string.settings),
                             fontWeight = FontWeight.Bold
                         )
                     },
@@ -148,6 +156,8 @@ fun SettingsScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp) // Professional section spacing
             ) {
+                AppLanguageSetting()
+
                 // 1. Appearance Section
                 var darkModeEnabled by remember { mutableStateOf(PreferencesManager.isDarkModeEnabled()) }
                 SettingsSection(
@@ -239,6 +249,10 @@ fun SettingsScreen(
                         }
                     }
 
+                    SettingsNavigationItem("SOS Emergency Contacts", Icons.Default.ContactPhone,
+                        onNavigateToContacts ?: { localContacts = true })
+                    SettingsNavigationItem("VPN Settings", Icons.Default.Security, onNavigateToVpnSettings)
+
                     // Referral Program
                     Spacer(modifier = Modifier.height(8.dp))
                     ElevatedCard(
@@ -310,7 +324,8 @@ fun SettingsScreen(
                         icon = Icons.Default.BugReport,
                         color = RoyalGold,
                         onClick = {
-                            SosManager.triggerSilentSos(context)
+                            val count = SosManager.emergencyNumbers(context).size
+                            Toast.makeText(context, "$count SOS numbers configured. No SMS sent. Delivery not tested.", Toast.LENGTH_LONG).show()
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -789,17 +804,38 @@ fun SettingsSection(
     content: @Composable () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(
+                        id = com.royalshield.app.R.drawable.settings_category_banner
+                    ),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = RoyalGold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 112.dp, end = 58.dp)
+                )
+            }
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.7f)
+                color = Color.White.copy(alpha = 0.7f),
+                modifier = Modifier.padding(horizontal = 6.dp)
             )
         }
         content()
@@ -898,7 +934,7 @@ fun SecurityNote() {
                     color = Color(0xFFFF5252)
                 )
                 Text(
-                    text = "The SOS button opens your messaging app. Make sure you have an emergency contact configured before using it.",
+                    text = "SOS requests a text alert for each configured number. Check your messaging app if manual sending is needed.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.9f)
                 )

@@ -1,21 +1,17 @@
-const admin = require('firebase-admin');
+const { initializeApp, getApps, cert } = require('firebase-admin/app');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getAuth } = require('firebase-admin/auth');
 
-// Initialize Firebase Admin SDK
+let app;
 try {
-    if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-        const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
-        if (!admin.apps.length) {
-            admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount)
-            });
-        }
-    } else if (!admin.apps.length) {
-        admin.initializeApp();
-    }
-} catch (error) {
-    console.error('Firebase Admin Initialization Error:', error);
+    const json = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    app = getApps()[0] || (json ? initializeApp({ credential: cert(JSON.parse(json)) }) : initializeApp());
+} catch {
+    console.error('Firebase initialization failed. Check server credentials.');
 }
 
-const db = admin.apps.length ? admin.firestore() : null;
-
-module.exports = { admin, db };
+module.exports = {
+    db: app ? getFirestore(app) : null,
+    auth: app ? getAuth(app) : null,
+    FieldValue
+};

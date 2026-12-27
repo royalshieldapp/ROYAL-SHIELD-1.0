@@ -3,7 +3,6 @@ package com.royalshield.app
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -44,7 +43,7 @@ import com.royalshield.app.ui.theme.Royal_shieldTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-class RegisterActivity : ComponentActivity() {
+class RegisterActivity : LocalizedActivity() {
     private lateinit var auth: FirebaseAuth
 
     override fun onCreate(savedInstanceState: Bundle?) {

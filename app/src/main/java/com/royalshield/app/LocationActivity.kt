@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,7 +84,7 @@ object RoyalTheme {
 // Contact class is defined in Contact.kt
 
 // --- 3. MAIN ACTIVITY ---
-class LocationActivity : ComponentActivity() {
+class LocationActivity : LocalizedActivity() {
     private lateinit var fusedLocationClient: FusedLocationProviderClient
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -35,6 +35,7 @@ import com.royalshield.app.ui.components.RoyalEliteBadgeMode
 @Composable
 fun LoyaltyProgramScreen(
     onBack: () -> Unit,
+    onInvite: () -> Unit,
     vm: LoyaltyViewModel = viewModel()
 ) {
     val state by vm.uiState.collectAsState()
@@ -123,7 +124,7 @@ fun LoyaltyProgramScreen(
                 RewardShopSection(gold, vm)
 
                 // Referral Section
-                ReferralCard(gold, obsidian)
+                ReferralCard(gold, onInvite)
 
                 Spacer(modifier = Modifier.height(20.dp))
             }
@@ -449,7 +450,7 @@ fun BenefitItem(text: String, gold: Color, modifier: Modifier) {
 }
 
 @Composable
-fun ReferralCard(gold: Color, background: Color) {
+private fun ReferralCard(gold: Color, onInvite: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -468,15 +469,15 @@ fun ReferralCard(gold: Color, background: Color) {
                 fontWeight = FontWeight.Black
             )
             Text(
-                "Get 100 Gold Points for every friend who joins with your link.",
+                "Create or share an invitation in Referral Program.",
                 color = Color.Black.copy(alpha = 0.7f),
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(vertical = 8.dp)
             )
             RoyalGoldButton(
-                text = "Share invite link",
-                onClick = { /* Share logic */ },
+                text = "Open Referral Program",
+                onClick = onInvite,
                 height = 42.dp,
                 style = RoyalGoldButtonStyle.PILL
             )

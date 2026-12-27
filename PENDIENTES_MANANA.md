@@ -1,13 +1,36 @@
 # ROYAL SHIELD — RESUMEN DE SESIÓN Y ESTADO PARA MAÑANA
 
-**Fecha de Cierre:** 25 de Noviembre de 2026 (21:05)  
+**Fecha de Cierre:** 27 de Diciembre de 2026 (17:25)  
 **Versión de Entrega:** **v1.5 (versionCode: 7)**  
 **Google Play Billing:** **v8.0.0 (`com.android.billingclient:billing-ktx:8.0.0`)**  
-**Estado General:** 🟢 **100% COMPLETADO, VERIFICADO EN VIVO Y LISTO PARA GOOGLE PLAY CONSOLE**  
+**Estado General:** 🟢 **PROGRESO SINCRONIZADO EN GIT Y VERIFICADO**  
 
 ---
 
-## 1. HITOS COMPLETADOS EN ESTA SESIÓN
+## 1. HITOS COMPLETADOS (26–27 DIC 2026)
+
+1. **Navegación Real por Carreteras dentro de Royal Map (`RoyalMapInAppRoute.kt`, `RoyalMapScreen.kt`, `GlobalMapScreen.kt`):**
+   - Eliminado cualquier salto externo a Google Maps (`google.navigation:` / `com.google.android.apps.maps`).
+   - Integrado trazado real por calles y curvas mediante OSRM (`overview=full&geometries=geojson&steps=true`) con parser `Moshi`.
+   - Añadidas instrucciones giro a giro en tiempo real, recálculo automático al desviarse > 80 m y detección ordenada de elementos en el camino (cámaras, policía, zonas seguras/de riesgo, recordatorios).
+   - Corregido botón Back/Home desde el mapa en `Navigation.kt` con fallback explícito a `BottomNavItem.Home.route`.
+
+2. **Dashboard & Agente Unificado (`DashboardScreen.kt`):**
+   - Reemplazado fondo de tarjeta **Royal Map** (`app/src/main/res/drawable/card_tracking_child.webp`).
+   - Reforzada animación táctil 3D al presionar las tarjetas del Dashboard (`scale = 0.93f`, `translationY = 8f`, inclinación 3D).
+   - Eliminados los botones separados de asistente junto a SOS: el **Orbe** (`DashboardAgentCenter`) es el único punto de entrada del agente.
+
+3. **Google Play Billing 8.0.0 y Planes (`BillingManager.kt`, `SubscriptionScreen.kt`):**
+   - Re-conexión automática de `BillingClient` en `onBillingServiceDisconnected()` y `queryProducts()`.
+   - Soporte de `oneTimePurchaseOfferDetailsList` y `offerToken` de Billing 8.0.0.
+   - Añadido indicador de carga, mensaje real de Google Play y botones *Retry Google Play* / *Restore Purchases* en `SubscriptionScreen.kt`.
+
+4. **AI Neural Hub (`AiManager.kt`, `assistant.py`):**
+   - Eliminado `"model": "gpt-3.5-turbo"` hardcodeado; ampliados timeouts de `OkHttpClient` a 35s y añadido fallback automático a Gemini en backend.
+
+5. **Diagnóstico de Smart Home & Render:**
+   - **Smart Home (Google Home SDK):** El aviso *"App not verified"* proviene de la pantalla de consentimiento OAuth / Google Home Developer Console del proyecto `royalshield-fbd06`. Para pruebas locales agregar Gmail en *Test users* y registrar SHA-1 debug `5C:A7:E2:AF:63:5E:15:36:8F:B4:6E:A3:2C:D6:49:3E:3B:2F:18:DA`.
+   - **Render (`server-beckend.onrender.com`):** Requiere desplegar los cambios actuales de `royal_shield_backend_unified` y promover el artefacto XGBoost en producción (en local `dev.db` sí tiene `forecast-20261112T031311Z` y 1,112 observaciones).
 
 1. **Resolución de Conflicto de Versión en Google Play Console:**
    - Detectado error en Play Console: *"Version code 6 has already been used. Try another version code."*

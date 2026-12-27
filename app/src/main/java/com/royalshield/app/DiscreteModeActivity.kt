@@ -11,7 +11,6 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -29,7 +28,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.royalshield.app.ui.theme.Royal_shieldTheme
 
-class DiscreteModeActivity : ComponentActivity() {
+class DiscreteModeActivity : LocalizedActivity() {
 
     private var volumeUpCount = 0
     private var lastVolumePressTime = 0L

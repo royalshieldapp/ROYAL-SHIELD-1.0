@@ -65,6 +65,7 @@ def _publish_fixture_artifact(session: Session, *, today: date) -> None:
         metrics={
             "feature_schema": list(FEATURE_SCHEMA),
             "h3_resolution": H3_RESOLUTION,
+            "horizons": [7, 30],
             "calibration": {"target_p95": 12.0},
         },
         source_start=today - timedelta(days=14),
@@ -187,6 +188,53 @@ def test_prediction_without_requested_cell_history_returns_unavailable_without_s
     assert detail["confidence"] is None
     assert detail["data"] is None
     assert "predicted_risk_score" not in detail
+
+
+def test_explanation_matches_the_prediction_and_android_contract(forecast_client: TestClient) -> None:
+    risk = forecast_client.post(
+        "/api/v1/predict/risk", json={"locations": [MIAMI_DOWNTOWN]},
+    ).json()["predictions"][0]
+    response = forecast_client.get(
+        "/api/v1/predict/explain", params={"h3_cell": risk["h3_cell"]},
+    )
+    assert response.status_code == 200
+    explanation = response.json()
+    assert explanation["risk_score"] == risk["predicted_risk_score"]
+    assert explanation["risk_level"] == risk["predicted_risk_level"]
+    assert explanation["model_version"] == MODEL_VERSION
+    assert explanation["confidence"] is None
+    assert explanation["natural_language"]
+    assert {factor["feature"] for factor in explanation["top_factors"]} == set(FEATURE_SCHEMA)
+    assert any(factor["contribution"] != 0 for factor in explanation["top_factors"])
+
+
+def test_trends_return_only_trained_cumulative_forecasts(forecast_client: TestClient) -> None:
+    cell = h3.geo_to_h3(MIAMI_DOWNTOWN["lat"], MIAMI_DOWNTOWN["lng"], H3_RESOLUTION)
+    response = forecast_client.get(
+        "/api/v1/predict/trends", params={"h3_cell": cell, "days": 30},
+    )
+    assert response.status_code == 200
+    trend = response.json()
+    assert trend["model_version"] == MODEL_VERSION
+    assert [point["horizon_days"] for point in trend["predictions"]] == [7, 30]
+    for point in trend["predictions"]:
+        risk = forecast_client.post(
+            "/api/v1/predict/risk",
+            json={"locations": [MIAMI_DOWNTOWN], "prediction_date": point["prediction_date"]},
+        ).json()["predictions"][0]
+        assert point["predicted_event_count"] == risk["predicted_event_count"]
+
+
+@pytest.mark.parametrize("route", ["explain", "trends"])
+def test_forecast_details_reject_invalid_cells_and_missing_coverage(
+    forecast_client: TestClient, route: str,
+) -> None:
+    path = f"/api/v1/predict/{route}"
+    assert forecast_client.get(path, params={"h3_cell": "invalid"}).status_code == 422
+    cell = h3.geo_to_h3(NORTH_MIAMI["lat"], NORTH_MIAMI["lng"], H3_RESOLUTION)
+    response = forecast_client.get(path, params={"h3_cell": cell})
+    assert response.status_code == 503
+    assert response.json()["detail"]["data"] is None
 
 
 def test_risk_map_uses_verified_predictions_and_durable_observed_counts(

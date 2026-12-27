@@ -32,7 +32,13 @@ async def chat_proxy(payload: ChatRequest):
     provider = (settings.ai_provider or "nvidia").lower()
 
     if provider == "nvidia":
-        return await _call_nvidia_qwen(user_text, payload.history, payload.model)
+        try:
+            return await _call_nvidia_qwen(user_text, payload.history, payload.model)
+        except HTTPException as exc:
+            if exc.status_code in (502, 503, 504) and settings.gemini_api_key and settings.gemini_api_key != "your_gemini_api_key_here":
+                logger.warning("NVIDIA assistant unavailable (%s), falling back to Gemini", exc.status_code)
+                return await _call_gemini_fallback(user_text, payload.history, None)
+            raise
     elif provider == "gemini":
         return await _call_gemini_fallback(user_text, payload.history, payload.model)
     else:
@@ -42,7 +48,11 @@ async def chat_proxy(payload: ChatRequest):
 
 async def _call_nvidia_qwen(user_text: str, history: Optional[List[ChatHistoryEntry]], requested_model: Optional[str]):
     apiKey = settings.nvidia_api_key
-    model_id = requested_model or settings.nvidia_model or "nvidia/nemotron-3.5-lightning-30b-a3b"
+    default_nvidia_model = settings.nvidia_model or "nvidia/nemotron-3.5-lightning-30b-a3b"
+    if requested_model and not requested_model.startswith(("gpt-", "gemini-")):
+        model_id = requested_model
+    else:
+        model_id = default_nvidia_model
     timeout_sec = settings.ai_request_timeout_seconds or 30.0
 
     if not apiKey or apiKey == "your_nvidia_api_key_here":
@@ -171,7 +181,7 @@ async def _call_gemini_fallback(user_text: str, history: Optional[List[ChatHisto
             detail={"error": "Fallback AI service not configured", "code": "AI_NOT_CONFIGURED"}
         )
 
-    model_name = requested_model or "gemini-1.5-flash"
+    model_name = requested_model if (requested_model and requested_model.startswith("gemini-")) else "gemini-1.5-flash"
     gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={apiKey}"
 
     contents = []

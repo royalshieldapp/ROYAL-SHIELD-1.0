@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.royalshield.app.ui.components.BottomNavItem
@@ -70,7 +72,14 @@ fun RoyalShieldNavGraph(
 
         composable(BottomNavItem.GlobalMap.route) {
             RoyalMapScreen(
-                onBack = { navController.popBackStack() },
+                onBack = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(BottomNavItem.Home.route) {
+                            popUpTo(BottomNavItem.Home.route) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    }
+                },
                 forecastAvailability = featureAvailability.forecast,
                 threatMapAvailability = featureAvailability.threatMap,
             )
@@ -113,6 +122,8 @@ fun RoyalShieldNavGraph(
                 onNavigateToCourses = { navController.navigate("courses") },
                 onNavigateToFundamentals = { navController.navigate("courses") },
                 onNavigateToReferral = { navController.navigate("referral") },
+                onNavigateToContacts = { navController.navigate("contacts") },
+                onNavigateToVpnSettings = { navController.navigate("vpn?openSettings=true") },
                 onBackPressed = { navController.popBackStack() }
             )
         }
@@ -136,7 +147,12 @@ fun RoyalShieldNavGraph(
 
         composable("gallery") { SosGalleryScreen(onBack = { navController.popBackStack() }) }
 
-        composable("loyalty") { LoyaltyProgramScreen(onBack = { navController.popBackStack() }) }
+        composable("loyalty") {
+            LoyaltyProgramScreen(
+                onBack = { navController.popBackStack() },
+                onInvite = { navController.navigate("referral") },
+            )
+        }
         composable("advanced_settings") { AdvancedSettingsScreen(onBackPressed = { navController.popBackStack() }) }
         composable("file_scan") {
             FileScanScreen(
@@ -232,18 +248,31 @@ fun RoyalShieldNavGraph(
             ContactsScreen(onBack = { navController.popBackStack() })
         }
 
-        composable("vpn") {
+        composable(
+            route = "vpn?openSettings={openSettings}",
+            arguments = listOf(navArgument("openSettings") {
+                type = NavType.BoolType
+                defaultValue = false
+            }),
+        ) { entry ->
             VpnScreen(
                 onBack = { navController.popBackStack() },
                 billingManager = billingManager,
                 onNavigateToPremium = { navController.navigate("subscription") },
-                onNavigateToSettings = { navController.navigate(BottomNavItem.Settings.route) }
+                openSettings = entry.arguments?.getBoolean("openSettings") == true,
             )
         }
 
         composable("tracking_shield") {
             RoyalMapScreen(
-                onBack = { navController.popBackStack() },
+                onBack = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(BottomNavItem.Home.route) {
+                            popUpTo(BottomNavItem.Home.route) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    }
+                },
                 forecastAvailability = featureAvailability.forecast,
                 threatMapAvailability = featureAvailability.threatMap,
             )

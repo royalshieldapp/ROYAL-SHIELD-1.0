@@ -9,15 +9,16 @@ import android.util.Log
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.telephony.SmsManager
+import com.royalshield.app.managers.SosSmsManager
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import com.google.android.gms.location.LocationServices
 import com.royalshield.app.managers.PreferencesManager
-import com.royalshield.app.security.SecurityEventLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 object SosManager {
 
@@ -25,25 +26,15 @@ object SosManager {
      * Triggers a comprehensive SOS alert:
      * 1. Vibrates device for feedback.
      * 2. Gathers location.
-     * 3. Sends alerts via TwilioManager (prioritizing Cloud Backend -> Twilio API -> Device SMS).
+     * 3. Requests SMS through the authenticated gateway or the device.
      * 4. Logs event locally and in Firebase.
      */
-    fun triggerSos(context: Context) {
+    fun triggerSos(context: Context, silent: Boolean = false) {
         // 1. Initial haptic feedback
         vibrate(context, 100)
         
         // 2. Gather All Contacts
-        val allContacts = mutableListOf<String>()
-        
-        // Add single phone if present
-        PreferencesManager.getEmergencyPhone()?.let { if (it.isNotBlank()) allContacts.add(it) }
-        
-        // Add contacts from the list
-        PreferencesManager.getEmergencyContacts().forEach { contact ->
-            if (!allContacts.contains(contact.phone)) {
-                allContacts.add(contact.phone)
-            }
-        }
+        val allContacts = emergencyNumbers(context)
 
         if (allContacts.isEmpty()) {
             Toast.makeText(
@@ -63,23 +54,20 @@ object SosManager {
             return
         }
 
-        // 3. Get Location & Send
-        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-            fusedLocationClient.lastLocation.addOnSuccessListener { location: Location? ->
-                executeSosDelivery(context, allContacts, location)
-            }.addOnFailureListener {
-                executeSosDelivery(context, allContacts, null)
-            }
-        } else {
-            executeSosDelivery(context, allContacts, null)
+        // A stalled location request must not block dispatch.
+        CoroutineScope(Dispatchers.Main).launch {
+            val location = if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                runCatching {
+                    withTimeoutOrNull(3000) { LocationServices.getFusedLocationProviderClient(context).lastLocation.await() }
+                }.getOrNull()
+            } else null
+            executeSosDelivery(context, allContacts, location, silent)
         }
     }
 
-    // Keep legacy name for backward compatibility if needed, but point to new logic
-    fun triggerSilentSos(context: Context) = triggerSos(context)
+    fun triggerSilentSos(context: Context) = triggerSos(context, silent = true)
 
-    private fun executeSosDelivery(context: Context, phoneNumbers: List<String>, location: Location?) {
+    private fun executeSosDelivery(context: Context, phoneNumbers: List<String>, location: Location?, silent: Boolean) {
         val lat = location?.latitude
         val lng = location?.longitude
         
@@ -89,7 +77,7 @@ object SosManager {
             "Unknown Location"
         }
         
-        val message = "🚨 SOS ALERT! I am in danger! Need help immediately. Location: $mapsUrl"
+        val message = "🚨 SOS ALERT! I am in danger! Need help immediately. Last known location: $mapsUrl"
 
         // 1. Log Local History
         PreferencesManager.addSOSEvent(
@@ -108,21 +96,16 @@ object SosManager {
             }
         }
 
-        // 3. Send Multi-Channel Alerts via TwilioManager
-        val twilio = com.royalshield.app.managers.TwilioManager(context)
-        phoneNumbers.forEach { phone ->
-            twilio.sendEmergencySms(phone, message, lat, lng) { success ->
-                if (success) {
-                    Log.d("SosManager", SecurityEventLog.sosDelivery(success = true))
-                } else {
-                    Log.e("SosManager", SecurityEventLog.sosDelivery(success = false))
-                }
-            }
-        }
+        SosSmsManager(context).send(phoneNumbers, message, lat, lng, silent = silent)
 
         // 4. Final confirmation vibration
         vibrate(context, 500)
     }
+
+    internal fun emergencyNumbers(context: Context): List<String> =
+        (listOfNotNull(PreferencesManager.getEmergencyPhone()) +
+            PreferencesManager.getEmergencyContacts().map { it.phone })
+            .mapNotNull { emergencyNumber(context, it) }.distinct()
 
     private fun vibrate(context: Context, duration: Long) {
         if (!PreferencesManager.isVibrationEnabled()) return

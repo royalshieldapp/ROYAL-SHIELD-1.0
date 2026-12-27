@@ -30,6 +30,7 @@ render-mcp-server/
 *.mp4
 *.db
 *.txt
+!app/src/main/assets/licenses/OFL-cinzel.txt
 *.log
 *.xml
 !app/src/main/res/**/*.png

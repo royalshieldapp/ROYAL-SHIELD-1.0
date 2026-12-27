@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -53,7 +52,7 @@ import com.royalshield.app.ui.theme.Royal_shieldTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class PrivacyAdvisorActivity : ComponentActivity() {
+class PrivacyAdvisorActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {

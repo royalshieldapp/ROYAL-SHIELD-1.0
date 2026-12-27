@@ -301,4 +301,14 @@
     <string name="analyze_installed_apps">Analyze Installed Apps</string>
     <string name="apps_scan_complete">App analysis completed. System secure.</string>
     <string name="status_updated">Status updated</string>
+    <string name="did_preview_title">D-ID Avatar Preview</string>
+    <string name="did_preview_description">In D-ID Studio, open the agent menu and choose Share. Paste the link to try its video, voice, and chat in a browser tab. D-ID handles the conversation.</string>
+    <string name="did_preview_link">D-ID Studio share link</string>
+    <string name="did_preview_paste">Paste the complete link</string>
+    <string name="did_preview_saved">Link saved on this device</string>
+    <string name="did_preview_open">Open avatar preview</string>
+    <string name="did_preview_forget">Forget saved link</string>
+    <string name="did_preview_invalid">Copy the complete share link from your agent menu in D-ID Studio.</string>
+    <string name="did_preview_no_browser">A browser is needed to open the D-ID preview.</string>
+    <string name="did_preview_storage_unavailable">Encrypted link storage is unavailable on this device.</string>
 </resources>

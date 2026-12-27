@@ -20,9 +20,9 @@ router.get('/status', async (req, res) => {
     checks.scanner = virusTotalApiKey && virusTotalApiKey !== 'your_virustotal_key_here'
         ? 'READY' : 'NOT_CONFIGURED';
 
-    // Check Twilio
-    checks.smsGateway = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
-        ? 'READY' : 'NOT_CONFIGURED';
+    // Configuration only. This does not verify provider delivery.
+    checks.smsGateway = process.env.AWS_REGION && process.env.SOS_ORIGINATION_IDENTITY
+        ? 'CONFIGURED' : 'NOT_CONFIGURED';
 
     // Check Gemini AI
     checks.aiAssistant = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here'

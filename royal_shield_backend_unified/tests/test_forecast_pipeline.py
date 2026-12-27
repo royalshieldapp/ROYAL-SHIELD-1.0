@@ -1,8 +1,48 @@
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 import h3
 
 from services.forecast.pipeline import run_miami_dade_training
+from services.forecast.models import ForecastObservation
+from services.forecast.training import build_temporal_samples, chronological_split
+
+
+def _daily_observations(days: int) -> list[ForecastObservation]:
+    first_day = date(2026, 1, 1)
+    cell = h3.geo_to_h3(25.76, -80.19, 9)
+    return [
+        ForecastObservation(
+            observed_date=first_day + timedelta(days=offset),
+            h3_cell=cell,
+            event_count=1,
+        )
+        for offset in range(days)
+    ]
+
+
+def test_training_ignores_labels_cut_short_by_the_snapshot() -> None:
+    dataset = build_temporal_samples(_daily_observations(45))
+
+    assert {sample.horizon_days for sample in dataset.samples} == {7, 30}
+    assert max(sample.target_end for sample in dataset.samples) == dataset.source_end
+    assert all(sample.target == sample.horizon_days for sample in dataset.samples)
+
+
+def test_training_purges_labels_that_overlap_the_next_partition() -> None:
+    dataset = build_temporal_samples(_daily_observations(200))
+    split = chronological_split(dataset)
+
+    assert all(
+        {sample.horizon_days for sample in partition} == {7, 30}
+        for partition in (split.train, split.validation, split.test)
+    )
+    assert max(sample.target_end for sample in split.train) < min(
+        sample.cutoff for sample in split.validation
+    )
+    assert max(sample.target_end for sample in split.validation) < min(
+        sample.cutoff for sample in split.test
+    )
 
 
 @dataclass(frozen=True)

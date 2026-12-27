@@ -110,7 +110,7 @@ fun UnavailableFeatureCard(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Royal Shield no ejecutará ni mostrará resultados hasta verificar la fuente y la operación completa.",
+                text = "Royal Shield will show results once the data source and full workflow have been verified.",
                 color = Color.White.copy(alpha = 0.68f),
                 fontSize = 13.sp,
             )
@@ -133,11 +133,11 @@ fun UnavailableFeatureCard(
 }
 
 private fun unavailableMessage(moduleName: String): String = when (moduleName) {
-    "VPN" -> "VPN no disponible temporalmente"
-    "Forecast Engine" -> "Modelo en preparación — predicciones no disponibles"
-    "Threat Map" -> "Inteligencia de amenazas no verificada"
-    "Automations" -> "Automatizaciones: próximamente"
-    "Reports" -> "Reportes avanzados no disponibles"
-    "Policies" -> "Aplicación de políticas no verificada"
-    else -> "$moduleName no está disponible temporalmente"
+    "VPN" -> "VPN is temporarily unavailable"
+    "Forecast Engine" -> "Forecasts are unavailable while the model is being prepared"
+    "Threat Map" -> "Threat intelligence has not been verified"
+    "Automations" -> "Automations are unavailable"
+    "Reports" -> "Advanced reports are unavailable"
+    "Policies" -> "Policy enforcement has not been verified"
+    else -> "$moduleName is temporarily unavailable"
 }

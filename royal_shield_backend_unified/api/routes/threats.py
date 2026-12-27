@@ -88,6 +88,57 @@ async def get_threats(
     return ThreatsResponse(threats=threats, total=len(threats))
 
 
+@router.get("/otx")
+async def get_otx_threat_pulses(
+    limit: int = Query(10, ge=1, le=50),
+):
+    """Return verified threat intelligence pulses matching Android ThreatBriefingRepository.
+
+    Fails closed with HTTP 503 when no durable records are present.
+    """
+    with SessionLocal() as db:
+        records = (
+            db.query(CyberThreatRecord)
+            .filter(CyberThreatRecord.active.is_(True))
+            .order_by(CyberThreatRecord.last_seen.desc())
+            .limit(limit)
+            .all()
+        )
+
+    if not records:
+        raise HTTPException(
+            status_code=503,
+            detail=unavailable("THREAT_DATA_NOT_VERIFIED").model_dump(mode="json"),
+        )
+
+    results = [
+        {
+            "id": f"{record.provider}:{record.external_id}",
+            "name": record.title,
+            "description": record.description or record.indicator_value,
+            "author_name": record.provider,
+            "created": record.last_seen.isoformat(),
+            "modified": record.last_seen.isoformat(),
+            "tags": [record.severity.lower(), record.indicator_type.lower()],
+            "targeted_countries": [],
+            "indicators": [
+                {
+                    "indicator": record.indicator_value,
+                    "type": record.indicator_type,
+                    "title": record.title,
+                    "description": record.description or "",
+                }
+            ],
+        }
+        for record in records
+    ]
+    return {
+        "status": "READY",
+        "source": "verified_cyber_intelligence",
+        "results": results,
+    }
+
+
 @router.post("/refresh", dependencies=[Depends(verify_internal_secret)])
 async def refresh_threats():
     if not settings.enable_cyber_collection:

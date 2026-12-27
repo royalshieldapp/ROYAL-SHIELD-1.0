@@ -188,18 +188,9 @@ class TrackingShieldViewModel(application: Application) : AndroidViewModel(appli
     }
 
     private fun generateNavRouteFromState(): NavRoute? {
-        val child = _uiState.value.child
-        val parent = _uiState.value.parentLocation
-        if (child != null && parent != null) {
-            return manager.generateNavRoute(from = child.latLng, to = parent)
-        }
-        val origin = parent ?: child?.latLng ?: LatLng(25.7617, -80.1918)
-        val destination = _uiState.value.safeZones.firstOrNull()?.center
-            ?: _uiState.value.riskZones.firstOrNull()?.center
-            ?: LatLng(origin.latitude + 0.008, origin.longitude + 0.008)
-        val destName = _uiState.value.safeZones.firstOrNull()?.name?.ifBlank { null } ?: "Safe Perimeter Point"
-        val route = manager.generateNavRoute(from = origin, to = destination)
-        return route.copy(destinationName = destName, currentInstruction = "Route to $destName active")
+        // Real turn-by-turn navigation requires a verified routing SDK and real endpoints.
+        // Do not fabricate fallback coordinates, simulated waypoints, or fixed instructions.
+        return null
     }
 
     // ── History Playback ────────────────────────────────────

@@ -2,7 +2,6 @@ package com.royalshield.app
 
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
@@ -51,7 +50,7 @@ import com.royalshield.app.ui.theme.SafeGreen
 import com.royalshield.app.ui.theme.CyberCyan
 import kotlinx.coroutines.launch
 
-class PhoneNumberCheckActivity : ComponentActivity() {
+class PhoneNumberCheckActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {

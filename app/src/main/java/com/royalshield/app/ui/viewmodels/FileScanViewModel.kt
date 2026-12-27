@@ -5,12 +5,17 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.royalshield.app.VirusTotalRepository
-import com.royalshield.app.calculateSHA256
+import com.royalshield.app.util.FileHashCalculator
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.File
 
 sealed class ScanState {
     object Idle : ScanState()
@@ -93,32 +98,26 @@ class FileScanViewModel(
         }
     }
 
+    private val _progress = MutableStateFlow(0f)
+    val progress = _progress.asStateFlow()
+
     fun scanFile(context: Context, uri: Uri) {
+        if (_scanState.value == ScanState.Scanning) return
+        val resolver = context.applicationContext.contentResolver
+        _progress.value = 0f
+        _scanState.value = ScanState.Scanning
         viewModelScope.launch {
-            _scanState.value = ScanState.Scanning
-            try {
-                val inputStream = context.contentResolver.openInputStream(uri)
-                if (inputStream == null) {
-                    _scanState.value = ScanState.Error("Cannot open file")
-                    return@launch
+            _scanState.value = timedFileReview({ _progress.value = it }) {
+                try {
+                    val hash = withContext(Dispatchers.IO) {
+                        resolver.openInputStream(uri)?.use { FileHashCalculator.calculateSha256(it) }
+                    } ?: return@timedFileReview ScanState.Error("Unable to read the selected file.")
+                    mapResultToState(hash, repository.scanFileHash(hash))
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    ScanState.Error("Unable to complete the file check. Please try again.")
                 }
-
-                // Calculate Hash
-                val buffer = ByteArray(8192)
-                val digest = java.security.MessageDigest.getInstance("SHA-256")
-                var bytesRead: Int
-                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                    digest.update(buffer, 0, bytesRead)
-                }
-                inputStream.close()
-                val hash = digest.digest().joinToString("") { "%02x".format(it) }
-
-                // Check Hash with VT
-                val result = repository.scanFileHash(hash)
-                _scanState.value = mapResultToState(hash, result)
-
-            } catch (e: Exception) {
-                _scanState.value = ScanState.Error(e.message ?: "Unknown error")
             }
         }
     }
@@ -127,3 +126,14 @@ class FileScanViewModel(
         _scanState.value = ScanState.Idle
     }
 }
+
+// The bar represents elapsed display time. Only the repository supplies a verdict.
+internal suspend fun timedFileReview(progress: (Float) -> Unit, review: suspend () -> ScanState): ScanState =
+    coroutineScope {
+        val result = async { review() }
+        repeat(100) { tick ->
+            delay(50)
+            progress((tick + 1) / 100f)
+        }
+        result.await()
+    }

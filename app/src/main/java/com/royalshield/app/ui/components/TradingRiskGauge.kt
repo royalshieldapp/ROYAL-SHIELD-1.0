@@ -1,5 +1,6 @@
 package com.royalshield.app.ui.components
 
+import com.royalshield.app.ui.theme.RoyalText
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -19,7 +20,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,7 +93,7 @@ fun TradingRiskGauge(
                         text = if (trendPercentage != null) String.format("%.1f%%", trendPercentage) else trend.label,
                         color = Color.White.copy(alpha = 0.8f),
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = RoyalText
                     )
                 }
             }
@@ -104,7 +104,7 @@ fun TradingRiskGauge(
                     color = Color.White,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Black,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = RoyalText
                 )
                 Text(
                     text = " / 100",
@@ -180,9 +180,9 @@ fun TradingRiskGauge(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("0 (Low)", color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
-            Text("50", color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
-            Text("100 (Critical)", color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            Text("0 (Low)", color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp, fontFamily = RoyalText)
+            Text("50", color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp, fontFamily = RoyalText)
+            Text("100 (Critical)", color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp, fontFamily = RoyalText)
         }
 
         if (confidence != null) {

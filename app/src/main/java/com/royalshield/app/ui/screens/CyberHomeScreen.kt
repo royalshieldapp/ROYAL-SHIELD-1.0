@@ -154,7 +154,7 @@ fun CyberHomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        "âš¡ Next-Level Cybersecurity at Your Fingertips",
+                        "Cybersecurity at Your Fingertips",
                         color = RoyalGold,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold

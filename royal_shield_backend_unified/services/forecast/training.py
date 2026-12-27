@@ -94,6 +94,7 @@ def build_temporal_samples(
         return TemporalDataset((), {}, None, None)
     if not horizons or any(horizon < 1 for horizon in horizons):
         raise ValueError("horizons must contain positive day counts")
+    source_end = rows[-1].observed_date
 
     by_cell: dict[str, list[ForecastObservation]] = {}
     for row in rows:
@@ -108,6 +109,8 @@ def build_temporal_samples(
             last_event = max((row.observed_date for row in history if row.event_count > 0), default=cutoff)
             for horizon in sorted(set(horizons)):
                 target_end = cutoff.fromordinal(cutoff.toordinal() + horizon)
+                if target_end > source_end:
+                    continue
                 future = [
                     row for row in cell_rows
                     if cutoff < row.observed_date <= target_end
@@ -134,7 +137,7 @@ def build_temporal_samples(
         grouped.setdefault(sample.cutoff, []).append(sample)
     return TemporalDataset(
         tuple(samples), {key: tuple(value) for key, value in grouped.items()},
-        rows[0].observed_date, rows[-1].observed_date,
+        rows[0].observed_date, source_end,
     )
 
 
@@ -145,13 +148,15 @@ def chronological_split(dataset: TemporalDataset) -> ChronologicalSplit:
     train_end = max(1, int(len(cutoffs) * 0.6))
     validation_end = max(train_end + 1, int(len(cutoffs) * 0.8))
     validation_end = min(validation_end, len(cutoffs) - 1)
-    train_dates = set(cutoffs[:train_end])
-    validation_dates = set(cutoffs[train_end:validation_end])
-    test_dates = set(cutoffs[validation_end:])
+    validation_start = cutoffs[train_end]
+    test_start = cutoffs[validation_end]
     return ChronologicalSplit(
-        tuple(sample for sample in dataset.samples if sample.cutoff in train_dates),
-        tuple(sample for sample in dataset.samples if sample.cutoff in validation_dates),
-        tuple(sample for sample in dataset.samples if sample.cutoff in test_dates),
+        tuple(sample for sample in dataset.samples if sample.target_end < validation_start),
+        tuple(
+            sample for sample in dataset.samples
+            if validation_start <= sample.cutoff and sample.target_end < test_start
+        ),
+        tuple(sample for sample in dataset.samples if sample.cutoff >= test_start),
     )
 
 
@@ -160,14 +165,37 @@ def _matrix(samples: tuple[TemporalSample, ...], schema: tuple[str, ...]) -> np.
 
 
 def fit_xgboost_candidate(train, validation, test, feature_schema) -> CandidateFit:
-    del validation
-    model = xgb.XGBRegressor(
-        objective="reg:squarederror", n_estimators=32, max_depth=3,
-        learning_rate=0.05, subsample=1.0, colsample_bytree=1.0,
-        random_state=42, n_jobs=1,
+    train_tuple = tuple(train)
+    validation_tuple = tuple(validation)
+    schema = tuple(feature_schema)
+    kwargs: dict[str, object] = {
+        "objective": "reg:absoluteerror",
+        "n_estimators": 300,
+        "max_depth": 4,
+        "learning_rate": 0.05,
+        "subsample": 1.0,
+        "colsample_bytree": 1.0,
+        "random_state": 42,
+        "n_jobs": 1,
+    }
+    if validation_tuple:
+        kwargs["early_stopping_rounds"] = 25
+        kwargs["eval_metric"] = "mae"
+    model = xgb.XGBRegressor(**kwargs)
+    fit_kwargs: dict[str, object] = {}
+    if validation_tuple:
+        fit_kwargs["eval_set"] = [
+            (_matrix(validation_tuple, schema), np.asarray([s.target for s in validation_tuple]))
+        ]
+        fit_kwargs["verbose"] = False
+    model.fit(
+        _matrix(train_tuple, schema),
+        np.asarray([s.target for s in train_tuple]),
+        **fit_kwargs,
     )
-    model.fit(_matrix(tuple(train), tuple(feature_schema)), np.asarray([s.target for s in train]))
-    predictions = tuple(float(value) for value in model.predict(_matrix(tuple(test), tuple(feature_schema))))
+    predictions = tuple(
+        float(value) for value in model.predict(_matrix(tuple(test), schema))
+    )
     raw = model.get_booster().save_raw(raw_format="json")
     return CandidateFit(predictions, bytes(raw))
 
@@ -250,7 +278,11 @@ def train_forecast(session: Session, min_samples: int, horizons=(7, 30), dry_run
         return result
 
     split = chronological_split(dataset)
-    if not split.validation or not split.test:
+    required_horizons = set(horizons)
+    if any(
+        {sample.horizon_days for sample in partition} != required_horizons
+        for partition in (split.train, split.validation, split.test)
+    ):
         result = TrainingResult(version, dataset.source_start, dataset.source_end, len(dataset.samples), len(split.train), len(split.validation), len(split.test), None, None, False, "Insufficient chronological partitions.", None, FEATURE_SCHEMA)
         _persist_run(session, result, tuple(horizons)); session.commit(); return result
     actual = tuple(sample.target for sample in split.test)
@@ -271,6 +303,7 @@ def train_forecast(session: Session, min_samples: int, horizons=(7, 30), dry_run
             **result.candidate_metrics.as_dict(),
             "feature_schema": list(result.feature_schema),
             "h3_resolution": h3_resolutions.pop(),
+            "horizons": sorted(set(horizons)),
             "data_quality": {
                 "valid_rows": quality.valid_rows,
                 "rejected_rows": quality.rejected_rows,

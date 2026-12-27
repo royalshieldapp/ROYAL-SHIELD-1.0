@@ -87,7 +87,7 @@ fun UrlScanScreen(onBackPressed: () -> Unit) {
             
             // Scan Button
             RoyalGoldButton(
-                text = if (isScanning) "Scanning with VirusTotal..." else "Scan URL",
+                text = if (isScanning) "Checking link..." else "Scan URL",
                 icon = if (!isScanning) Icons.Default.Search else null,
                 onClick = {
                     if (urlInput.isNotBlank()) {
@@ -105,7 +105,11 @@ fun UrlScanScreen(onBackPressed: () -> Unit) {
                                 val vtResult = virusTotalRepository.checkUrl(normalizedUrl)
                                 
                                 // Map VirusTotal result to UI model
-                                val isSafe = vtResult.verdict == "safe" || vtResult.verdict == "unknown"
+                                if (vtResult.verdict == "unknown") {
+                                    errorMessage = vtResult.reason
+                                    return@launch
+                                }
+                                val isSafe = vtResult.verdict == "safe"
                                 val riskScore = vtResult.score
                                 
                                 scanResult = UrlScanResult(

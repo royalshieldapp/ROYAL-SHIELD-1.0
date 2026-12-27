@@ -1,5 +1,9 @@
 package com.royalshield.app.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.royalshield.app.R
+import com.royalshield.app.AppLanguage
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -102,7 +106,7 @@ fun VirtualAgentDialog(
         var textToSpeech: TextToSpeech? = null
         textToSpeech = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                textToSpeech?.language = Locale.getDefault()
+                textToSpeech?.language = Locale.forLanguageTag(AppLanguage.current(context))
             }
         }
         tts = textToSpeech
@@ -131,7 +135,7 @@ fun VirtualAgentDialog(
         if (isGranted) {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppLanguage.current(context))
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
             speechRecognizer?.startListening(intent)
@@ -172,7 +176,7 @@ fun VirtualAgentDialog(
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppLanguage.current(context))
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
         speechRecognizer?.startListening(intent)
@@ -243,7 +247,7 @@ fun VirtualAgentDialog(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (isListening) "Escuchando voz..." else if (uiState.isSending) "Consultando servicio..." else "Chat y Voz Activos",
+                            text = if (isListening) stringResource(R.string.agent_chat_listening) else if (uiState.isSending) stringResource(R.string.agent_chat_processing) else stringResource(R.string.agent_chat_ready),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isListening) Color(0xFF00E5FF) else if (uiState.isSending) RoyalGold else Color.Gray
                         )
@@ -257,7 +261,7 @@ fun VirtualAgentDialog(
                     }) {
                         Icon(
                             if (isVoiceEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                            contentDescription = "Voz",
+                            contentDescription = stringResource(R.string.agent_chat_voice),
                             tint = if (isVoiceEnabled) RoyalGold else Color.Gray
                         )
                     }
@@ -281,7 +285,7 @@ fun VirtualAgentDialog(
                     if (uiState.messages.isEmpty()) {
                         item {
                             Text(
-                                text = "Escribe tu consulta sin incluir contraseñas ni datos privados. La respuesta depende del servicio de asistencia.",
+                                text = stringResource(R.string.agent_chat_privacy),
                                 color = Color.Gray,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(8.dp)
@@ -313,7 +317,7 @@ fun VirtualAgentDialog(
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Esperando respuesta real...", color = Color.Gray, fontSize = 12.sp)
+                                Text(stringResource(R.string.agent_chat_waiting), color = Color.Gray, fontSize = 12.sp)
                             }
                         }
                     }
@@ -339,7 +343,7 @@ fun VirtualAgentDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Mic,
-                                contentDescription = "Dictado por voz",
+                                contentDescription = stringResource(R.string.agent_chat_dictation),
                                 tint = if (isListening) Color.White else RoyalGold,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -351,7 +355,7 @@ fun VirtualAgentDialog(
                             value = messageText,
                             onValueChange = { messageText = it },
                             enabled = !uiState.isSending,
-                            placeholder = { Text(if (isListening) "Escuchando..." else "Escribe tu consulta...", color = Color.Gray, fontSize = 12.sp) },
+                            placeholder = { Text(if (isListening) stringResource(R.string.agent_chat_listening_short) else stringResource(R.string.agent_chat_placeholder), color = Color.Gray, fontSize = 12.sp) },
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(24.dp))
@@ -387,7 +391,7 @@ fun VirtualAgentDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = "Enviar",
+                                contentDescription = stringResource(R.string.agent_chat_send),
                                 tint = Color.Black
                             )
                         }

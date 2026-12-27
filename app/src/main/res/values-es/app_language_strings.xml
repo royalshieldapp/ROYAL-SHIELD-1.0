@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_language_title">Idioma de la aplicación</string>
+    <string name="app_language_description">Elige el idioma de Royal Shield.</string>
+    <string name="agent_transcript_you">Tú: %1$s</string>
+    <string name="agent_voice_language">Voz: %1$s</string>
+    <string name="agent_clear_conversation">Borrar historial de conversación</string>
+    <string name="agent_prompt_status">Revisar el estado de mi protección</string>
+    <string name="agent_prompt_settings">Abrir ajustes de seguridad</string>
+    <string name="agent_prompt_vpn">Abrir Royal VPN</string>
+    <string name="agent_prompt_scan">Abrir el escáner de archivos</string>
+    <string name="agent_prompt_qr">Abrir el escáner QR seguro</string>
+    <string name="agent_prompt_sos">Abrir las opciones de SOS</string>
+    <string name="agent_prompt_map">Abrir el mapa de amenazas</string>
+    <string name="agent_hands_free_on">Manos libres: Sí</string>
+    <string name="agent_hands_free_off">Manos libres: No</string>
+    <string name="agent_interrupt">Interrumpir</string>
+    <string name="agent_speak">Hablar</string>
+    <string name="agent_chat_listening">Escuchando…</string>
+    <string name="agent_chat_processing">Contactando al asistente…</string>
+    <string name="agent_chat_ready">Chat y voz disponibles</string>
+    <string name="agent_chat_voice">Reproducción de voz</string>
+    <string name="agent_chat_privacy">Haz una pregunta de seguridad. Evita compartir contraseñas o información personal.</string>
+    <string name="agent_chat_waiting">Esperando una respuesta…</string>
+    <string name="agent_chat_dictation">Dictado por voz</string>
+    <string name="agent_chat_listening_short">Escuchando…</string>
+    <string name="agent_chat_placeholder">Haz una pregunta de seguridad…</string>
+    <string name="agent_chat_send">Enviar mensaje</string>
+    <string name="agent_orb_setup">El agente está configurando la protección</string>
+    <string name="agent_orb_active">Agente de seguridad por voz</string>
+    <string name="agent_orb_listening">El agente está escuchando</string>
+</resources>

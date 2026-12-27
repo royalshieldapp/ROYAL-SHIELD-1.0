@@ -1,7 +1,6 @@
 package com.royalshield.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -28,7 +27,7 @@ import com.royalshield.app.managers.PreferencesManager
  * Activity that shows the full SOS event history
  * Allows viewing date/time, location (if available), and accessing the map
  */
-class HistoryActivity : ComponentActivity() {
+class HistoryActivity : LocalizedActivity() {
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

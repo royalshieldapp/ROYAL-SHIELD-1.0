@@ -79,7 +79,7 @@ fun ProfileScreen(
                     ProfileField(profile.country, { value -> profileViewModel.updateProfile { it.copy(country = value.take(80)) } }, "Country")
                     ProfileField(profile.emergencyPhone, { value -> profileViewModel.updateProfile { it.copy(emergencyPhone = value.take(25)) } }, "Primary Emergency Phone", KeyboardType.Phone)
 
-                    Text("Emergency phone is encrypted and stored locally on this device.", color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+                    Text("Saving your profile syncs the primary emergency number with Firebase and stores an encrypted copy on this device.", color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
                     RoyalGoldButton(
                         text = if (state.isSaving) "Saving..." else "Save Changes",
                         onClick = profileViewModel::saveProfile,

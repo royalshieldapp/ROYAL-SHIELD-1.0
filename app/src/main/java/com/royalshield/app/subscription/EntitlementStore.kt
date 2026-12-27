@@ -43,9 +43,9 @@ class EntitlementStore(context: Context) {
         private const val KEY_SERVER_VERIFIED = "subscription_tier_server_verified_v1"
         
         /**
-         * Development override. Set true during testing so all premium
-         * features are immediately available without being blocked by paywalls.
+         * Development override. MUST remain false so registration, billing,
+         * and entitlement checks reflect real verified state.
          */
-        const val DEV_SUPERPOWERS = true
+        const val DEV_SUPERPOWERS = false
     }
 }

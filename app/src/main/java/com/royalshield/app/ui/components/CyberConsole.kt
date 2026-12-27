@@ -1,5 +1,6 @@
 package com.royalshield.app.ui.components
 
+import com.royalshield.app.ui.theme.RoyalText
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.royalshield.app.ui.theme.RoyalGold
@@ -59,7 +59,7 @@ fun CyberConsole(
                 "NEURAL_LINK_CONSOLE v4.2",
                 color = RoyalGold,
                 fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace
+                fontFamily = RoyalText
             )
 
             Surface(
@@ -74,7 +74,7 @@ fun CyberConsole(
                     text = if (logs.isEmpty()) "STANDBY" else "LIVE",
                     color = if (logs.isEmpty()) RoyalGold else CyberCyan,
                     fontSize = 9.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = RoyalText,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
@@ -96,14 +96,14 @@ fun CyberConsole(
                         text = "Console idle",
                         color = Color.White.copy(alpha = 0.78f),
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = RoyalText
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Run an AI module to stream prompts, responses, and telemetry.",
                         color = Color.Gray,
                         fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = RoyalText
                     )
                 }
             }
@@ -138,14 +138,14 @@ fun LogItem(log: ConsoleLog) {
             "[$timestamp]",
             color = Color.DarkGray,
             fontSize = 9.sp,
-            fontFamily = FontFamily.Monospace
+            fontFamily = RoyalText
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             log.message,
             color = color,
             fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = RoyalText,
             lineHeight = 14.sp
         )
     }

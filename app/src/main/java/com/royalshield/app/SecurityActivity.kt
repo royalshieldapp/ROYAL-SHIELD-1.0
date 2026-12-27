@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -38,17 +37,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.royalshield.app.ui.theme.Royal_shieldTheme
 import com.royalshield.app.managers.PreferencesManager
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
 
-class SecurityActivity : ComponentActivity() {
+class SecurityActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PreferencesManager.init(this)
@@ -92,10 +88,6 @@ fun SecurityDashboard() {
     var urlResult by remember { mutableStateOf<UrlResult?>(null) }
     var isCheckingUrl by remember { mutableStateOf(false) }
 
-    var isScanning by remember { mutableStateOf(false) }
-    var scanProgress by remember { mutableFloatStateOf(0f) }
-    var currentScannedApp by remember { mutableStateOf("Initializing...") }
-    var threatsFound by remember { mutableIntStateOf(0) }
     val scanHistory = remember(context) {
         context.getSharedPreferences("device_scan_history", android.content.Context.MODE_PRIVATE)
     }
@@ -131,17 +123,7 @@ fun SecurityDashboard() {
         ),
         label = "greenPulseAlpha"
     )
-    var protectionStatus by remember { mutableStateOf(if (isArmed) "SAFE" else "RISK") }
-    var showApiKeyDialog by remember { mutableStateOf(false) }
-
-    fun checkApiKey(): Boolean {
-        val key = PreferencesManager.getVirusTotalApiKey()
-        if (key.isNullOrBlank()) {
-            showApiKeyDialog = true
-            return false
-        }
-        return true
-    }
+    val protectionStatus = if (isArmed) "ARMED" else "DISARMED"
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -284,11 +266,14 @@ fun SecurityDashboard() {
                         text = "CHECK NOW",
                         isLoading = isCheckingUrl,
                         onClick = {
-                            if (checkApiKey()) {
-                                if (contactInput.isNotEmpty()) {
-                                    isCheckingUrl = true
-                                    scope.launch {
-                                        urlResult = repository.checkUrl(contactInput)
+                            val input = contactInput.trim()
+                            if (input.isNotEmpty() && !isCheckingUrl) {
+                                isCheckingUrl = true
+                                urlResult = null
+                                scope.launch {
+                                    try {
+                                        urlResult = repository.checkUrl(input)
+                                    } finally {
                                         isCheckingUrl = false
                                     }
                                 }
@@ -307,7 +292,7 @@ fun SecurityDashboard() {
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text("Detection: ${it.verdict.uppercase()}", fontWeight = FontWeight.Bold, color = Color.White)
-                                    Text("Score: ${it.score}/100", fontSize = 12.sp, color = Color.Gray)
+                                    Text(it.reason, fontSize = 12.sp, color = Color.LightGray)
                                 }
                             }
                         }
@@ -328,179 +313,8 @@ fun SecurityDashboard() {
                         }
                     )
                 } else {
-                    // Full Deep Scan UI for PREMIUM users
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(Color(0xFF1E1E24))
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Shield, null, tint = NeonGoldTheme.accent)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text("Malware App Scanner", color = Color.White, fontWeight = FontWeight.Bold)
-                        }
-
-                        if (isScanning) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
-                            ) {
-                                // Large Percentage Display
-                                Text(
-                                    text = "${scanProgress.toInt()} %",
-                                    color = NeonGoldTheme.accent,
-                                    fontSize = 48.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 4.sp
-                                )
-                                
-                                // Golden Segmented Progress Bar
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(24.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFF3A3A3A))
-                                ) {
-                                    // Golden fill with segments
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .fillMaxWidth(scanProgress / 100f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    colors = listOf(
-                                                        Color(0xFF8B6914),
-                                                        NeonGoldTheme.accent,
-                                                        Color(0xFFFFD700),
-                                                        NeonGoldTheme.accent,
-                                                        Color(0xFF8B6914)
-                                                    )
-                                                )
-                                            )
-                                    )
-                                    
-                                    // Vertical segment dividers
-                                    Row(
-                                        modifier = Modifier.fillMaxSize(),
-                                        horizontalArrangement = Arrangement.SpaceEvenly
-                                    ) {
-                                        repeat(10) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(2.dp)
-                                                    .fillMaxHeight()
-                                                    .background(Color(0xFF1A1A1A))
-                                            )
-                                        }
-                                    }
-                                }
-                                
-                                Text(
-                                    text = currentScannedApp,
-                                    color = NeonGoldTheme.accent,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        // START DEEP SCAN - Custom Gold Button
-                        GoldButton(
-                            text = if(isScanning) "SCANNING..." else "START DEEP SCAN",
-                            isLoading = false,
-                            onClick = {
-                                if (!isScanning) {
-                                    isScanning = true
-                                    threatsFound = 0
-                                    scanProgress = 0f
-                                    currentScannedApp = "Initializing scan..."
-                                    
-                                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                        val pm = context.packageManager
-                                        val apps = pm.getInstalledPackages(android.content.pm.PackageManager.GET_PERMISSIONS)
-                                        // Filter system apps to only scan user-installed ones for speed and relevance
-                                        val userApps = apps.filter { ((it.applicationInfo?.flags ?: 0) and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 }
-                                        
-                                        val totalApps = userApps.size
-                                        if (totalApps == 0) {
-                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                                scanProgress = 100f
-                                                currentScannedApp = "No apps found."
-                                                delay(1000)
-                                                protectionStatus = "SAFE"
-                                                isScanning = false
-                                                val timestamp = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-                                                recordScan(timestamp, "No apps available to review")
-                                            }
-                                            return@launch
-                                        }
-
-                                        userApps.forEachIndexed { index, packageInfo ->
-                                            val appName = packageInfo.applicationInfo?.loadLabel(pm)?.toString() ?: packageInfo.packageName ?: "Unknown"
-                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                                scanProgress = ((index + 1) / totalApps.toFloat()) * 100f
-                                                currentScannedApp = "Scanning: $appName..."
-                                            }
-                                            
-                                            // Analyze heuristic risk (basic signature)
-                                            var isRisky = false
-                                            val permissions = packageInfo.requestedPermissions
-                                            if (permissions != null) {
-                                                val dangerousPerms = setOf(
-                                                    "android.permission.BIND_DEVICE_ADMIN",
-                                                    "android.permission.BIND_ACCESSIBILITY_SERVICE",
-                                                    "android.permission.SYSTEM_ALERT_WINDOW",
-                                                    "android.permission.READ_SMS",
-                                                    "android.permission.RECEIVE_SMS"
-                                                )
-                                                val matchingPerms = permissions.count { dangerousPerms.contains(it) }
-                                                if (matchingPerms >= 2) {
-                                                    isRisky = true
-                                                }
-                                            }
-                                            
-                                            // Small delay to allow UI to render the progress smoothly and give realistic scanning feel
-                                            delay(60)
-                                            
-                                            if (isRisky) {
-                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                                    threatsFound++
-                                                }
-                                            }
-                                        }
-
-                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                            protectionStatus = if (threatsFound > 0) "RISK" else "SAFE"
-                                            isScanning = false
-                                            scanProgress = 0f
-                                            
-                                            val timestamp = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-                                            val result = if (threatsFound > 0) {
-                                                "Apps flagged for permission review: $threatsFound"
-                                            } else {
-                                                "No apps flagged by the permission check"
-                                            }
-                                            recordScan(timestamp, result)
-                                            
-                                            if (threatsFound > 0) {
-                                                Toast.makeText(context, "$threatsFound suspicious apps found!", Toast.LENGTH_LONG).show()
-                                            } else {
-                                                Toast.makeText(context, "Device is clean.", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        )
-
+                    com.royalshield.app.ui.screens.DeepScanPanel { timestamp, summary ->
+                        recordScan(timestamp, summary)
                     }
                 }
 
@@ -570,16 +384,6 @@ fun SecurityDashboard() {
             Spacer(modifier = Modifier.height(32.dp))
         }
 
-        if (showApiKeyDialog) {
-            ApiKeyDialog(
-                onDismiss = { showApiKeyDialog = false },
-                onSave = { key ->
-                    PreferencesManager.saveVirusTotalApiKey(key)
-                    showApiKeyDialog = false
-                    Toast.makeText(context, "API Key saved", Toast.LENGTH_SHORT).show()
-                }
-            )
-        }
     }
 }
 
@@ -688,33 +492,6 @@ fun GoldButton(
             }
         }
     }
-}
-
-@Composable
-fun ApiKeyDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var key by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("VirusTotal API Config") },
-        text = {
-            Column {
-                Text("Enter API Key to enable real-time detection.")
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = key,
-                    onValueChange = { key = it },
-                    label = { Text("Key") },
-                    singleLine = true
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(key) }) { Text("Save") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
 }
 
 fun getInstalledApps(context: Context): List<AppInfo> {

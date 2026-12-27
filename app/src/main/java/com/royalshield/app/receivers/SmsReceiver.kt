@@ -44,7 +44,7 @@ class SmsReceiver : BroadcastReceiver() {
                         NotificationUtils.showSecurityAlert(
                             context = context,
                             title = "Posible phishing detectado",
-                            message = "Royal Shield detectó indicadores de alto riesgo en un SMS recibido.",
+                            message = "Royal Shield found high-risk indicators in an incoming text message.",
                             isCritical = true,
                         )
                     }

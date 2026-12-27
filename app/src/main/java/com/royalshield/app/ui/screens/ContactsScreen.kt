@@ -1,6 +1,7 @@
 package com.royalshield.app.ui.screens
 
 import android.content.Intent
+import com.royalshield.app.emergencyNumber
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,9 +49,25 @@ fun ContactsScreen(
     }
 
     var contacts by remember { mutableStateOf(PreferencesManager.getEmergencyContacts()) }
+    var favorite by remember { mutableStateOf(PreferencesManager.getFavoriteContactId()) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedContact by remember { mutableStateOf<EmergencyContact?>(null) }
     
+    var showPhoneContacts by remember { mutableStateOf(false) }
+    val profileNumber = remember { PreferencesManager.getEmergencyPhone()?.let { emergencyNumber(context, it) } }
+    val savedNumbers = remember(contacts) {
+        (contacts.mapNotNull { emergencyNumber(context, it.phone) } + listOfNotNull(profileNumber)).toSet()
+    }
+    if (showPhoneContacts) {
+        PhoneContactsDialog(savedNumbers, onClose = { showPhoneContacts = false }, onAdd = { rows ->
+            PreferencesManager.addEmergencyContacts(rows.map {
+                EmergencyContact(java.util.UUID.randomUUID().toString(), it.name, it.number)
+            })
+            contacts = PreferencesManager.getEmergencyContacts()
+            searchQuery = ""
+            showPhoneContacts = false
+        })
+    }
     var showAddDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<EmergencyContact?>(null) }
     var showReportDialog by remember { mutableStateOf(false) }
@@ -196,6 +213,13 @@ fun ContactsScreen(
                     // Contact Configuration Card (Details View)
                     ContactConfigCard(
                         contact = selectedContact!!,
+                        favorite = favorite == selectedContact!!.id,
+                        onFavorite = {
+                            favorite = selectedContact!!.id.takeUnless { it == favorite }
+                            PreferencesManager.setFavoriteContactId(favorite)
+                            contacts = PreferencesManager.getEmergencyContacts()
+                            selectedContact = null
+                        },
                         onBack = { selectedContact = null },
                         onDelete = { showDeleteDialog = selectedContact; selectedContact = null }
                     )
@@ -239,6 +263,14 @@ fun ContactsScreen(
                     
                     Spacer(modifier = Modifier.height(16.dp))
                     
+                    if (profileNumber != null) {
+                        Text("Also notified: Profile primary ••••" + profileNumber.takeLast(4), color = RoyalGold, fontSize = 13.sp)
+                    }
+                    OutlinedButton(onClick = { showPhoneContacts = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.ContactPhone, null, tint = RoyalGold)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add from phone contacts", color = RoyalGold)
+                    }
                     // Contact List
                     if (filteredContacts.isEmpty()) {
                         // Empty state
@@ -290,6 +322,7 @@ fun ContactsScreen(
                             items(filteredContacts) { contact ->
                                 ContactItem(
                                     contact = contact,
+                                    favorite = contact.id == favorite,
                                     onClick = { selectedContact = contact },
                                     onDelete = { showDeleteDialog = contact }
                                 )
@@ -305,6 +338,8 @@ fun ContactsScreen(
     if (showAddDialog) {
         var name by remember { mutableStateOf("") }
         var phone by remember { mutableStateOf("") }
+        val number = remember(phone) { emergencyNumber(context, phone) }
+        val valid = number != null && number !in savedNumbers && name.isNotBlank()
         
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
@@ -330,6 +365,14 @@ fun ContactsScreen(
                         value = phone,
                         onValueChange = { phone = it },
                         label = { Text("Phone Number") },
+                        isError = phone.isNotBlank() && (number == null || number in savedNumbers),
+                        supportingText = {
+                            Text(when {
+                                number == null -> "Include the country code, e.g. +1"
+                                number in savedNumbers -> "Already saved"
+                                else -> number
+                            })
+                        },
                         placeholder = { Text("+1234567890") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
@@ -345,11 +388,11 @@ fun ContactsScreen(
                 RoyalGoldButton(
                     text = "Add",
                     onClick = {
-                        if (name.isNotBlank() && phone.isNotBlank()) {
+                        if (valid) {
                             val newContact = EmergencyContact(
                                 id = System.currentTimeMillis().toString(),
                                 name = name.trim(),
-                                phone = phone.trim()
+                                phone = number
                             )
                             PreferencesManager.addEmergencyContact(newContact)
                             contacts = PreferencesManager.getEmergencyContacts()
@@ -358,7 +401,7 @@ fun ContactsScreen(
                     },
                     modifier = Modifier.width(120.dp),
                     height = 44.dp,
-                    enabled = name.isNotBlank() && phone.isNotBlank(),
+                    enabled = valid,
                     style = RoyalGoldButtonStyle.PILL
                 )
             },
@@ -388,7 +431,9 @@ fun ContactsScreen(
             },
             text = {
                 Text(
-                    "Are you sure you want to delete ${contact.name}?",
+                    if (profileNumber != null && emergencyNumber(context, contact.phone) == profileNumber)
+                        "This number will still receive SOS alerts until you remove it from Profile. Delete this list entry?"
+                    else "Remove this contact from SOS? Your phone address book will not change.",
                     color = Color.White
                 )
             },
@@ -396,6 +441,7 @@ fun ContactsScreen(
                 Button(
                     onClick = {
                         PreferencesManager.deleteEmergencyContact(contact.id)
+                        if (favorite == contact.id) favorite = null
                         contacts = PreferencesManager.getEmergencyContacts()
                         showDeleteDialog = null
                     },
@@ -469,6 +515,7 @@ fun ContactsScreen(
 @Composable
 fun ContactItem(
     contact: EmergencyContact,
+    favorite: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -517,7 +564,7 @@ fun ContactItem(
                 
                 Column {
                     Text(
-                        text = contact.name,
+                        text = if (favorite) "★ " + contact.name else contact.name,
                         color = Color.White,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
@@ -540,6 +587,8 @@ fun ContactItem(
 @Composable
 fun ContactConfigCard(
     contact: EmergencyContact,
+    favorite: Boolean,
+    onFavorite: () -> Unit,
     onBack: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -608,23 +657,10 @@ fun ContactConfigCard(
                     Text("Configuration", color = RoyalGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Spacer(modifier = Modifier.height(12.dp))
                     
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Send SMS on SOS", color = Color.White)
-                        Switch(checked = true, onCheckedChange = {}, colors = SwitchDefaults.colors(checkedThumbColor = RoyalGold))
+                    TextButton(onClick = onFavorite) {
+                        Text(if (favorite) "★ Unpin favorite" else "Pin favorite", color = RoyalGold)
                     }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Receive Location Updates", color = Color.White)
-                        Switch(checked = true, onCheckedChange = {}, colors = SwitchDefaults.colors(checkedThumbColor = RoyalGold))
-                    }
+                    Text("SOS requests an SMS with your last known location when available. Delivery is not guaranteed.", color = Color.White)
                 }
             }
             

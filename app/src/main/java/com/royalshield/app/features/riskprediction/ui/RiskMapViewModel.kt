@@ -193,6 +193,8 @@ class RiskMapViewModel : ViewModel() {
         _uiState.value = _uiState.value.copy(showHotspots = !_uiState.value.showHotspots)
     }
 
+    suspend fun explainZone(h3Cell: String) = repository.explainPrediction(h3Cell)
+
     fun selectZone(h3Cell: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, selectedZone = null)

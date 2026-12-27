@@ -1,7 +1,6 @@
 package com.royalshield.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +10,7 @@ import androidx.compose.ui.Modifier
 import com.royalshield.app.ui.theme.Royal_shieldTheme
 import com.royalshield.app.ui.screens.RegistrationScreen
 
-class GoogleSignInActivity : ComponentActivity() {
+class GoogleSignInActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {

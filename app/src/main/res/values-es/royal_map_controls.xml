@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="royal_map_search_address">Buscar dirección</string>
+    <string name="royal_map_layers">Capas</string>
+    <string name="royal_map_style">Estilo del mapa</string>
+    <string name="royal_map_dark">Royal oscuro</string>
+    <string name="royal_map_street">Calles</string>
+    <string name="royal_map_terrain">Terreno</string>
+    <string name="royal_map_satellite">Satélite</string>
+    <string name="royal_map_hybrid">Satélite con rótulos</string>
+    <string name="royal_map_safe">Zonas seguras familiares</string>
+    <string name="royal_map_family_risk">Zonas de riesgo familiares</string>
+    <string name="royal_map_forecast_low">Pronóstico · riesgo bajo</string>
+    <string name="royal_map_forecast_caution">Pronóstico · precaución</string>
+    <string name="royal_map_forecast_high">Pronóstico · riesgo alto</string>
+    <string name="royal_map_hotspots">Puntos de alerta del pronóstico</string>
+    <string name="royal_map_zone_layers">Capas de zonas</string>
+    <string name="royal_map_visibility_only">Estos controles cambian lo que ves en el mapa.</string>
+    <string name="royal_map_hidden_zones">Zonas ocultas</string>
+    <string name="royal_map_show_zone">Mostrar</string>
+    <string name="royal_map_hide_zone">Ocultar en el mapa</string>
+    <string name="royal_map_address_hint">Calle, número y ciudad</string>
+    <string name="royal_map_search">Buscar</string>
+    <string name="royal_map_no_address">No encontramos coincidencias. Incluye la ciudad o el código postal.</string>
+    <string name="royal_map_geocoder_unavailable">La búsqueda de direcciones no está disponible ahora. Inténtalo más tarde.</string>
+    <string name="royal_map_clear_destination">Quitar el marcador de destino</string>
+    <string name="royal_map_open_directions">Abrir indicaciones en Google Maps</string>
+    <string name="royal_map_grayscale">Escala de grises</string>
+</resources>

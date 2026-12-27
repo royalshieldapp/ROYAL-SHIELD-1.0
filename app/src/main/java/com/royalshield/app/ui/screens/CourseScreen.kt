@@ -1,5 +1,6 @@
 package com.royalshield.app.ui.screens
 
+import com.royalshield.app.ui.theme.RoyalText
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -1437,7 +1438,7 @@ fun CertificateCard(certificate: Certificate) {
                         certificate.certificateId,
                         color = Color.Gray,
                         fontSize = 10.sp,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                        fontFamily = RoyalText
                     )
                 }
                 

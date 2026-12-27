@@ -46,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,6 +71,9 @@ import com.royalshield.app.data.AvailabilityState
 import com.royalshield.app.features.riskprediction.data.models.RiskMapStatus
 import com.royalshield.app.features.riskprediction.data.models.isRenderableOnMap
 import com.royalshield.app.features.riskprediction.ui.RiskMapViewModel
+import com.royalshield.app.features.riskprediction.ui.createRiskGradient
+import com.google.maps.android.heatmaps.HeatmapTileProvider
+import com.google.maps.android.heatmaps.WeightedLatLng
 import com.royalshield.app.features.trackingshield.TrackingShieldViewModel
 import com.royalshield.app.features.trackingshield.data.GpsMode
 import com.royalshield.app.features.trackingshield.data.TrackingMode
@@ -79,6 +84,7 @@ import com.royalshield.app.ui.components.verifiedItems
 import com.royalshield.app.ui.viewmodels.GlobalMapViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.util.Locale
 import kotlin.math.*
 
@@ -108,16 +114,9 @@ fun RoyalMapScreen(
     var timeline by remember { mutableStateOf(PreferencesManager.getLocationTimeline()) }
     var selectedTab by remember { mutableStateOf(RoyalMapTab.CONTROL) }
     var pinnedDestination by remember { mutableStateOf<LatLng?>(null) }
-    fun navigateTo(dest: LatLng) {
-        val uri = android.net.Uri.parse("google.navigation:q=${dest.latitude},${dest.longitude}")
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps"))
-        } catch (_: android.content.ActivityNotFoundException) {
-            Toast.makeText(context, "Google Maps unavailable. Enable Maps and tap the destination to retry.", Toast.LENGTH_LONG).show()
-        } catch (_: SecurityException) {
-            Toast.makeText(context, "Android blocked navigation. Check app permissions and retry.", Toast.LENGTH_LONG).show()
-        }
-    }
+    var navigateTo: (LatLng) -> Unit = {}
+    var navigateToQuery: (String) -> Unit = {}
+
     var showAddReminder by remember { mutableStateOf(false) }
     var showTimeline by remember { mutableStateOf(false) }
     var showAgentDialog by remember { mutableStateOf(false) }
@@ -130,18 +129,22 @@ fun RoyalMapScreen(
     val iconPreference = remember(context) { NavigationIconPreference(context) }
     var navigationIcon by remember(iconPreference) { mutableStateOf(iconPreference.read()) }
     var showIcons by remember { mutableStateOf(false) }
-    if (showIcons) {
-        NavigationIconPicker(navigationIcon, dismiss = { showIcons = false }) { selected ->
-            iconPreference.save(selected)
-            navigationIcon = selected
-            showIcons = false
-        }
-    }
     var follow3D by remember { mutableStateOf(false) }
     var tripReplay by remember { mutableStateOf<TripReplay?>(null) }
     var liveFix by remember { mutableStateOf<android.location.Location?>(null) }
     var is3D by remember { mutableStateOf(false) }
-    var isDarkMode by remember { mutableStateOf(true) }
+    val displayPreference = remember(context) { RoyalMapDisplayPreference(context) }
+    var preferredStyle by remember(displayPreference) { mutableStateOf(displayPreference.readStyle()) }
+    val baseStyle = preferredStyle ?: if (tripReplay != null) RoyalMapStyle.HYBRID else RoyalMapStyle.DARK
+    var hiddenLayers by remember(displayPreference) { mutableStateOf(displayPreference.readHiddenLayers()) }
+    var hiddenZones by remember(displayPreference) { mutableStateOf(displayPreference.readHiddenZones()) }
+    var showMapLayers by rememberSaveable { mutableStateOf(false) }
+    var showAddressSearch by rememberSaveable { mutableStateOf(false) }
+    var searchedDestination by remember { mutableStateOf<RoyalMapDestination?>(null) }
+    var activeInAppRoute by remember { mutableStateOf<InAppActiveRoute?>(null) }
+
+    fun isZoneVisible(layer: RoyalMapLayer, id: String) =
+        layer.name !in hiddenLayers && zoneVisibilityKey(layer, id) !in hiddenZones
     var isGoogleMapLoaded by remember { mutableStateOf(false) }
     var currentLocation by remember { mutableStateOf<LatLng?>(null) }
     var lastRecordedLocation by remember { mutableStateOf<LatLng?>(null) }
@@ -202,9 +205,32 @@ fun RoyalMapScreen(
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(defaultCenter, 13f)
     }
-    val mapStyle = remember(isDarkMode) {
-        val styleRes = if (isDarkMode) R.raw.map_style_dark else R.raw.royal_grayscale_map_style
-        runCatching { MapStyleOptions.loadRawResourceStyle(context, styleRes) }.getOrNull()
+    val currentZoom by remember { derivedStateOf { cameraPositionState.position.zoom } }
+    var weatherState by remember { mutableStateOf<WeatherState>(WeatherState.Unavailable) }
+
+    // Fetch real live weather for the active map center (fail-closed if unavailable/stale)
+    LaunchedEffect(isGoogleMapLoaded, currentLocation) {
+        if (!isGoogleMapLoaded) return@LaunchedEffect
+        val target = currentLocation ?: defaultCenter
+        weatherState = RoyalMapWeatherClient.fetchCurrent(target.latitude, target.longitude)
+    }
+
+    // Smoothly dampen tilt when the user finishes zooming out to prevent distortion
+    LaunchedEffect(cameraPositionState.isMoving) {
+        if (cameraPositionState.isMoving || follow3D || tripReplay != null) return@LaunchedEffect
+        val pos = cameraPositionState.position
+        val allowedTilt = maxAllowedTiltForZoom(pos.zoom)
+        if (pos.tilt > allowedTilt + 1.5f) {
+            cameraPositionState.animate(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder(pos).tilt(allowedTilt).build()
+                ),
+                320,
+            )
+        }
+    }
+    val mapStyle = remember(context, baseStyle) {
+        baseStyle.style?.let { MapStyleOptions.loadRawResourceStyle(context, it) }
     }
     val mapSignals = remember(trackingState.mapLayers, threatMapAvailability) {
         verifiedItems(
@@ -231,9 +257,82 @@ fun RoyalMapScreen(
             Toast.LENGTH_SHORT
         ).show()
     }
+    val showForecastHotspots = RoyalMapLayer.HOTSPOTS.name !in hiddenLayers
     val following = follow3D && hasLocationPermission && isSystemLocationEnabled
     val replaying = tripReplay != null
     var browsing by remember(following) { mutableStateOf(false) }
+    var isRerouting by remember { mutableStateOf(false) }
+    fun startInAppRoute(destination: RoyalMapDestination) {
+        val origin = currentLocation ?: defaultCenter
+        scope.launch {
+            val route = fetchRoadRoute(
+                origin = origin,
+                destination = destination,
+                signals = mapSignals,
+                safeZones = trackingState.safeZones,
+                riskZones = trackingState.riskZones,
+                forecastZones = riskState.normalizedRiskZones,
+                reminders = reminders,
+            )
+            if (route == null) {
+                Toast.makeText(context, "Could not calculate road route right now.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            searchedDestination = destination
+            activeInAppRoute = route
+            tripReplay = null
+            follow3D = true
+            is3D = true
+            browsing = false
+            cameraPositionState.animate(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder()
+                        .target(origin)
+                        .zoom(16.5f)
+                        .tilt(52f)
+                        .build()
+                ),
+                650,
+            )
+        }
+    }
+
+    // Real-time auto-rerouting if user deviates > 80m from the active road route
+    LaunchedEffect(liveFix, activeInAppRoute?.destination) {
+        val route = activeInAppRoute ?: return@LaunchedEffect
+        val fix = liveFix ?: return@LaunchedEffect
+        if (isRerouting) return@LaunchedEffect
+        val userPos = LatLng(fix.latitude, fix.longitude)
+        if (minDistanceToPolylineMeters(userPos, route.points) > 80.0) {
+            isRerouting = true
+            val updated = fetchRoadRoute(
+                origin = userPos,
+                destination = route.destination,
+                signals = mapSignals,
+                safeZones = trackingState.safeZones,
+                riskZones = trackingState.riskZones,
+                forecastZones = riskState.normalizedRiskZones,
+                reminders = reminders,
+            )
+            if (updated != null) {
+                activeInAppRoute = updated
+            }
+            isRerouting = false
+        }
+    }
+    navigateTo = { dest ->
+        startInAppRoute(RoyalMapDestination("Selected Destination", dest))
+    }
+    navigateToQuery = { query ->
+        scope.launch {
+            val found = runCatching { findRoyalMapAddresses(context, query, 1).firstOrNull() }.getOrNull()
+            if (found != null) {
+                startInAppRoute(found)
+            } else {
+                Toast.makeText(context, "Could not locate address on Royal Map.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     var heading by remember { mutableFloatStateOf(0f) }
     val followFix = liveFix.takeIf { following }
     val moving = cameraPositionState.isMoving
@@ -265,6 +364,28 @@ fun RoyalMapScreen(
     val followIcon = remember(context, isGoogleMapLoaded, navigationIcon) {
         if (isGoogleMapLoaded) bitmapDescriptorFromDrawable(context, navigationIcon.drawable, if (navigationIcon == NavigationIcon.ARROW) 46 else 56)
         else null
+    }
+    val heatmapProvider = remember(riskState.normalizedRiskZones, riskState.mapStatus, hiddenLayers, hiddenZones, currentZoom) {
+        if (riskState.mapStatus != RiskMapStatus.LOADED || !shouldShowRiskHeatmap(currentZoom)) {
+            null
+        } else {
+            val weighted = riskState.normalizedRiskZones
+                .filter { isZoneVisible(riskCategory(it.riskLevel).forecastLayer(), it.h3Cell) }
+                .mapNotNull { zone ->
+                    if (!zone.latitude.isFinite() || !zone.longitude.isFinite()) null
+                    else WeightedLatLng(
+                        LatLng(zone.latitude, zone.longitude),
+                        (zone.riskScore / 100.0).coerceIn(0.05, 1.0),
+                    )
+                }
+            if (weighted.isEmpty()) null
+            else HeatmapTileProvider.Builder()
+                .weightedData(weighted)
+                .radius(heatmapRadiusForZoom(currentZoom))
+                .opacity(0.55)
+                .gradient(createRiskGradient())
+                .build()
+        }
     }
     LaunchedEffect(isGoogleMapLoaded, followFix, browsing) {
         if (!isGoogleMapLoaded || followFix == null || browsing) return@LaunchedEffect
@@ -361,8 +482,8 @@ fun RoyalMapScreen(
             } else PaddingValues(0.dp),
             properties = MapProperties(
                 isMyLocationEnabled = hasLocationPermission && isSystemLocationEnabled && followFix == null && !replaying,
-                mapStyleOptions = if (replaying) null else mapStyle,
-                mapType = if (replaying) MapType.HYBRID else MapType.NORMAL,
+                mapStyleOptions = mapStyle,
+                mapType = baseStyle.type,
                 isBuildingEnabled = is3D || following || replaying
             ),
             uiSettings = MapUiSettings(
@@ -378,16 +499,25 @@ fun RoyalMapScreen(
             }
         ) {
             currentLocation?.let {
-                Circle(
-                    center = it,
-                    radius = 90.0,
-                    fillColor = MapCyan.copy(alpha = 0.10f),
-                    strokeColor = MapCyan.copy(alpha = 0.75f),
-                    strokeWidth = 3f
+                GroundOverlay(
+                    position = GroundOverlayPosition.create(it, 180f, 180f),
+                    image = RadialGlowCache.get(MapCyan),
+                    transparency = 1f - radialOverlayAlphaForZoom(currentZoom) * 0.65f,
                 )
             }
 
-            trackingState.safeZones.forEach { zone ->
+            searchedDestination?.let { destination ->
+                key(destination) {
+                    Marker(
+                        state = MarkerState(destination.position),
+                        title = destination.label,
+                        snippet = stringResource(R.string.royal_map_open_directions),
+                        onInfoWindowClick = { navigateTo(destination.position) },
+                    )
+                }
+            }
+
+            trackingState.safeZones.filter { isZoneVisible(RoyalMapLayer.SAFE, it.id) }.forEach { zone ->
                 key("safe-zone-${zone.id}-${zone.center.latitude}-${zone.center.longitude}") {
                     val points = remember(zone.center, zone.radiusMeters) {
                         geofencePolygon(zone.center, zone.radiusMeters)
@@ -423,7 +553,7 @@ fun RoyalMapScreen(
                 }
             }
 
-            trackingState.riskZones.forEach { zone ->
+            trackingState.riskZones.filter { isZoneVisible(RoyalMapLayer.FAMILY_RISK, it.id) }.forEach { zone ->
                 key("risk-zone-${zone.id}-${zone.center.latitude}-${zone.center.longitude}") {
                     val points = remember(zone.center, zone.radiusMeters) {
                         geofencePolygon(zone.center, zone.radiusMeters)
@@ -459,28 +589,48 @@ fun RoyalMapScreen(
                 }
             }
 
-            verifiedItems(forecastAvailability, trackingState.hotspots).forEach { hotspot ->
-                val center = LatLng(hotspot.center.lat, hotspot.center.lng)
-                val color = when (hotspot.riskLevel.uppercase()) {
-                    "CRITICAL", "HIGH" -> MapRed
-                    "MEDIUM" -> RoyalGold
-                    else -> MapGreen
-                }
-                Circle(
-                    center = center,
-                    radius = hotspot.radiusMeters,
-                    fillColor = color.copy(alpha = 0.18f),
-                    strokeColor = color.copy(alpha = 0.78f),
-                    strokeWidth = 3f
-                )
-                Marker(
-                    state = MarkerState(center),
-                    title = "Forecast ${hotspot.riskLevel}",
-                    snippet = "${hotspot.eventCount} signals",
-                    icon = BitmapDescriptorFactory.defaultMarker(
-                        if (color == MapRed) BitmapDescriptorFactory.HUE_RED else BitmapDescriptorFactory.HUE_YELLOW
+            if (showForecastHotspots) {
+                val verifiedHotspots = verifiedItems(forecastAvailability, trackingState.hotspots)
+                val clusters = remember(verifiedHotspots, currentZoom) {
+                    clusterByZoom(
+                        items = verifiedHotspots,
+                        zoom = currentZoom,
+                        lat = { it.center.lat },
+                        lng = { it.center.lng },
+                        weight = { it.riskScore },
                     )
-                )
+                }
+                clusters.forEach { cluster ->
+                    val hotspot = cluster.items.maxByOrNull { it.riskScore } ?: return@forEach
+                    val color = when (hotspot.riskLevel.uppercase()) {
+                        "CRITICAL", "HIGH" -> MapRed
+                        "MEDIUM" -> RoyalGold
+                        else -> MapGreen
+                    }
+                    val radiusMeters = hotspot.radiusMeters.coerceIn(50.0, 50_000.0)
+                    GroundOverlay(
+                        position = GroundOverlayPosition.create(cluster.center, (radiusMeters * 2.4).toFloat()),
+                        image = RadialGlowCache.get(color),
+                        transparency = 1f - radialOverlayAlphaForZoom(currentZoom),
+                    )
+                    if (cluster.isSingle && shouldShowDetailedMarkers(currentZoom)) {
+                        Marker(
+                            state = MarkerState(cluster.center),
+                            title = "Forecast ${hotspot.riskLevel}",
+                            snippet = "${hotspot.eventCount} signals",
+                            icon = BitmapDescriptorFactory.defaultMarker(
+                                if (color == MapRed) BitmapDescriptorFactory.HUE_RED else BitmapDescriptorFactory.HUE_YELLOW
+                            )
+                        )
+                    } else if (!cluster.isSingle) {
+                        Marker(
+                            state = MarkerState(cluster.center),
+                            title = "${cluster.count} Forecast Zones",
+                            snippet = "Peak: ${hotspot.riskLevel}",
+                            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE)
+                        )
+                    }
+                }
             }
 
             mapSignals.forEach { signal ->
@@ -503,10 +653,23 @@ fun RoyalMapScreen(
                 }
             }
 
-            // === Forecast Engine: H3 risk zones (normalized) ===
-            if (riskState.mapStatus == RiskMapStatus.LOADED) {
+            // === Forecast Engine: Smooth HeatmapTileProvider (all zoom levels) ===
+            heatmapProvider?.let { provider ->
+                TileOverlay(
+                    tileProvider = provider,
+                    fadeIn = true,
+                    zIndex = 2f,
+                )
+            }
+
+            // === Forecast Engine: H3 risk zones (softened, LOD-adapted polygons) ===
+            if (riskState.mapStatus == RiskMapStatus.LOADED && shouldShowZonePolygons(currentZoom)) {
+                val fillAlphaUnselected = riskPolygonFillAlphaForZoom(currentZoom, selected = false)
+                val fillAlphaSelected = riskPolygonFillAlphaForZoom(currentZoom, selected = true)
+                val strokeAlphaUnselected = riskPolygonStrokeAlphaForZoom(currentZoom, selected = false)
+                val strokeAlphaSelected = riskPolygonStrokeAlphaForZoom(currentZoom, selected = true)
                 riskState.normalizedRiskZones
-                    .filter { it.polygon.size >= 3 }
+                    .filter { it.polygon.size >= 3 && isZoneVisible(riskCategory(it.riskLevel).forecastLayer(), it.h3Cell) }
                     .forEach { zone ->
                     val details = zone.toRoyalMapZoneDetails()
                     val riskColor = when (details.category) {
@@ -519,9 +682,9 @@ fun RoyalMapScreen(
                         points = zone.polygon,
                         clickable = true,
                         geodesic = true,
-                        fillColor = riskColor.copy(alpha = if (isSelected) 0.28f else 0.16f),
-                        strokeColor = riskColor.copy(alpha = 0.92f),
-                        strokeWidth = if (isSelected) 6f else 3f,
+                        fillColor = riskColor.copy(alpha = if (isSelected) fillAlphaSelected else fillAlphaUnselected),
+                        strokeColor = riskColor.copy(alpha = if (isSelected) strokeAlphaSelected else strokeAlphaUnselected),
+                        strokeWidth = if (isSelected) 3.5f else 1.2f,
                         onClick = {
                             selectedFamilyZone = null
                             riskVm.selectNormalizedZone(zone)
@@ -537,7 +700,7 @@ fun RoyalMapScreen(
                         Marker(
                             state = MarkerState(details.center),
                             title = details.name,
-                            snippet = "${details.category.label} Â· ${zone.riskScore.toInt()}/100",
+                            snippet = "${details.category.label} · ${zone.riskScore.toInt()}/100",
                             icon = BitmapDescriptorFactory.defaultMarker(
                                 when (details.category) {
                                     RoyalMapZoneCategory.SAFE -> BitmapDescriptorFactory.HUE_GREEN
@@ -551,33 +714,49 @@ fun RoyalMapScreen(
             }
 
             // Forecast hotspots are independent from the H3 zone-layer request.
-            if (riskState.showHotspots) {
-                riskState.normalizedHotspots
-                    .filter { it.isRenderableOnMap() }
-                    .forEach { hotspot ->
-                        val center = LatLng(hotspot.latitude, hotspot.longitude)
-                        val riskColor = when (hotspot.riskLevel) {
-                            com.royalshield.app.features.riskprediction.data.models.RiskLevel.CRITICAL,
-                            com.royalshield.app.features.riskprediction.data.models.RiskLevel.HIGH -> MapRed
-                            com.royalshield.app.features.riskprediction.data.models.RiskLevel.ELEVATED -> RoyalGold
-                            else -> MapGreen
-                        }
-                        Circle(
-                            center = center,
-                            radius = hotspot.radiusMeters.coerceIn(1.0, 50_000.0),
-                            fillColor = riskColor.copy(alpha = 0.20f),
-                            strokeColor = riskColor.copy(alpha = 0.80f),
-                            strokeWidth = 2.5f
-                        )
+            if (riskState.showHotspots && showForecastHotspots) {
+                val renderableHotspots = riskState.normalizedHotspots.filter { it.isRenderableOnMap() }
+                val hotspotClusters = remember(renderableHotspots, currentZoom) {
+                    clusterByZoom(
+                        items = renderableHotspots,
+                        zoom = currentZoom,
+                        lat = { it.latitude },
+                        lng = { it.longitude },
+                        weight = { it.riskScore },
+                    )
+                }
+                hotspotClusters.forEach { cluster ->
+                    val hotspot = cluster.items.maxByOrNull { it.riskScore } ?: return@forEach
+                    val riskColor = when (hotspot.riskLevel) {
+                        com.royalshield.app.features.riskprediction.data.models.RiskLevel.CRITICAL,
+                        com.royalshield.app.features.riskprediction.data.models.RiskLevel.HIGH -> MapRed
+                        com.royalshield.app.features.riskprediction.data.models.RiskLevel.ELEVATED -> RoyalGold
+                        else -> MapGreen
+                    }
+                    val radiusMeters = hotspot.radiusMeters.coerceIn(50.0, 50_000.0)
+                    GroundOverlay(
+                        position = GroundOverlayPosition.create(cluster.center, (radiusMeters * 2.4).toFloat()),
+                        image = RadialGlowCache.get(riskColor),
+                        transparency = 1f - radialOverlayAlphaForZoom(currentZoom),
+                    )
+                    if (cluster.isSingle && shouldShowDetailedMarkers(currentZoom)) {
                         Marker(
-                            state = MarkerState(center),
+                            state = MarkerState(cluster.center),
                             title = "Forecast ${hotspot.riskLevel.label}",
                             snippet = "${hotspot.eventCount} verified signals",
                             icon = BitmapDescriptorFactory.defaultMarker(
                                 if (riskColor == MapRed) BitmapDescriptorFactory.HUE_RED else BitmapDescriptorFactory.HUE_YELLOW
                             )
                         )
+                    } else if (!cluster.isSingle) {
+                        Marker(
+                            state = MarkerState(cluster.center),
+                            title = "${cluster.count} Risk Hotspots",
+                            snippet = "Peak: ${hotspot.riskLevel.label}",
+                            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE)
+                        )
                     }
+                }
             }
 
             if (isGoogleMapLoaded) reminders.forEach { reminder ->
@@ -590,6 +769,40 @@ fun RoyalMapScreen(
                         icon = BitmapDescriptorFactory.defaultMarker(
                             if (reminder.isActive) BitmapDescriptorFactory.HUE_AZURE else BitmapDescriptorFactory.HUE_VIOLET
                         )
+                    )
+                }
+            }
+
+            activeInAppRoute?.let { activeRoute ->
+                Polyline(points = activeRoute.points, color = Color.Black, width = 14f, zIndex = 7f)
+                Polyline(points = activeRoute.points, color = Color(0xFFFFC740), width = 8f, zIndex = 8f)
+                activeRoute.elementsAlongRoute.forEach { element ->
+                    val accent = when (element.kind) {
+                        RouteElementKind.SAFE_ZONE -> MapGreen
+                        RouteElementKind.RISK_ZONE, RouteElementKind.FORECAST_ZONE -> MapRed
+                        RouteElementKind.REMINDER -> RoyalGold
+                        RouteElementKind.SIGNAL -> MapCaution
+                    }
+                    Circle(
+                        center = element.position,
+                        radius = 110.0,
+                        fillColor = accent.copy(alpha = 0.22f),
+                        strokeColor = accent.copy(alpha = 0.90f),
+                        strokeWidth = 3f,
+                        zIndex = 7f,
+                    )
+                    Marker(
+                        state = MarkerState(element.position),
+                        title = element.title,
+                        snippet = "${element.subtitle} · ${element.distanceFromOriginMeters.toInt()}m along route",
+                        icon = BitmapDescriptorFactory.defaultMarker(
+                            when (element.kind) {
+                                RouteElementKind.SAFE_ZONE -> BitmapDescriptorFactory.HUE_GREEN
+                                RouteElementKind.RISK_ZONE, RouteElementKind.FORECAST_ZONE -> BitmapDescriptorFactory.HUE_RED
+                                RouteElementKind.REMINDER -> BitmapDescriptorFactory.HUE_AZURE
+                                RouteElementKind.SIGNAL -> BitmapDescriptorFactory.HUE_YELLOW
+                            }
+                        ),
                     )
                 }
             }
@@ -626,125 +839,203 @@ fun RoyalMapScreen(
             }
         }
 
-        RoyalMapHeader(
-            onBack = onBack,
-            onOpenAgent = { showAgentDialog = true },
-            onChooseIcon = { showIcons = true },
-            onCenter = center@{
-                if (following) {
-                    browsing = false
-                    return@center
-                }
-                tripReplay?.let {
-                    it.center(cameraPositionState)
-                    return@center
-                }
-                follow3D = false
-                val target = currentLocation ?: trackingState.child?.latLng ?: defaultCenter
-                scope.launch { cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(target, 16f), 600) }
-            },
-            forecast = when {
-                riskState.mapStatus == RiskMapStatus.LOADED && riskState.forecastNotice != null -> {
-                    riskState.forecastNotice.orEmpty()
-                }
-                forecastAvailability is AvailabilityState.Ready -> forecastSummary(trackingState.hotspots)
-                else -> "Unavailable"
-            },
-            lastGpsUpdate = lastGpsUpdate,
-            isDarkMode = isDarkMode,
-            onToggleDarkMode = {
-                isDarkMode = !isDarkMode
-                Toast.makeText(
-                    context,
-                    if (isDarkMode) "Map Dark Mode: Activated" else "Map Standard Mode: Activated",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
+        // Real, lifecycle- and battery-aware weather + day/night atmospheric overlay
+        RoyalMapWeatherOverlay(
+            weather = weatherState,
+            modifier = Modifier.fillMaxSize(),
         )
 
-        val locationStatus = resolveMapLocationStatus(
-            locationEnabled = isSystemLocationEnabled,
-            hasPermission = hasLocationPermission,
-            hasFix = currentLocation != null,
-        )
-        AnimatedVisibility(
-            visible = locationStatus != MapLocationStatus.AVAILABLE,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 88.dp, start = 12.dp, end = 12.dp),
+        Column(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MapLocationStatusCard(
-                status = locationStatus,
-                onEnableLocation = {
-                    locationSettingsLauncher.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            RoyalMapHeader(
+                onBack = onBack,
+                onOpenAgent = { showAgentDialog = true },
+                onChooseIcon = { showIcons = !showIcons; if (showIcons) showMapLayers = false },
+                onCenter = center@{
+                    if (following) {
+                        browsing = false
+                        return@center
+                    }
+                    tripReplay?.let {
+                        it.center(cameraPositionState)
+                        return@center
+                    }
+                    follow3D = false
+                    val target = currentLocation ?: trackingState.child?.latLng ?: defaultCenter
+                    scope.launch { cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(target, 16f), 600) }
                 },
-                onGrantPermission = {
-                    permissionLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION,
-                        ),
-                    )
+                forecast = when {
+                    riskState.mapStatus == RiskMapStatus.LOADED && riskState.forecastNotice != null -> {
+                        riskState.forecastNotice.orEmpty()
+                    }
+                    forecastAvailability is AvailabilityState.Ready -> forecastSummary(trackingState.hotspots)
+                    else -> "Unavailable"
                 },
+                lastGpsUpdate = lastGpsUpdate,
+                weatherBadge = formatWeatherBadge(weatherState),
             )
-        }
 
-        // MODEL UNAVAILABLE banner â€” shown when Forecast Engine backend is down (503/timeout)
-        AnimatedVisibility(
-            visible = riskState.mapStatus == RiskMapStatus.BACKEND_ERROR ||
-                riskState.mapStatus == RiskMapStatus.OFFLINE,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = if (locationStatus != MapLocationStatus.AVAILABLE) 140.dp else 88.dp, start = 12.dp, end = 12.dp),
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1A0000)),
-                shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MapRed.copy(alpha = 0.72f)),
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                val border = androidx.compose.foundation.BorderStroke(1.dp, RoyalGold.copy(alpha = 0.60f))
+                Surface(
+                    onClick = { showAddressSearch = true },
+                    modifier = Modifier.weight(1f),
+                    color = MapPanel,
+                    shape = RoundedCornerShape(16.dp),
+                    border = border,
                 ) {
-                    Icon(Icons.Default.Warning, contentDescription = null, tint = MapRed, modifier = Modifier.size(18.dp))
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Default.Search, null, tint = RoyalGold)
                         Text(
-                            "MODEL UNAVAILABLE",
-                            color = MapRed,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 12.sp,
-                            letterSpacing = 1.sp
+                            stringResource(R.string.royal_map_search_address),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            "Forecast Engine offline. Risk zones are not verified.",
-                            color = Color.White.copy(alpha = 0.72f),
-                            fontSize = 10.sp
+                    }
+                }
+                Surface(
+                    onClick = { showMapLayers = !showMapLayers; if (showMapLayers) showIcons = false },
+                    color = MapPanel,
+                    shape = RoundedCornerShape(16.dp),
+                    border = border,
+                ) {
+                    Row(
+                        Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Default.Layers, null, tint = RoyalGold)
+                        Text(stringResource(R.string.royal_map_layers), color = Color.White)
+                    }
+                }
+            }
+
+            val locationStatus = resolveMapLocationStatus(
+                locationEnabled = isSystemLocationEnabled,
+                hasPermission = hasLocationPermission,
+                hasFix = currentLocation != null,
+            )
+            AnimatedVisibility(
+                visible = locationStatus != MapLocationStatus.AVAILABLE,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            ) {
+                MapLocationStatusCard(
+                    status = locationStatus,
+                    onEnableLocation = {
+                        locationSettingsLauncher.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    },
+                    onGrantPermission = {
+                        permissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                            ),
                         )
+                    },
+                )
+            }
+
+            // MODEL UNAVAILABLE banner â€” shown when Forecast Engine backend is down (503/timeout)
+            AnimatedVisibility(
+                visible = riskState.mapStatus == RiskMapStatus.BACKEND_ERROR ||
+                    riskState.mapStatus == RiskMapStatus.OFFLINE,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1A0000)),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MapRed.copy(alpha = 0.72f)),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = MapRed, modifier = Modifier.size(18.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "MODEL UNAVAILABLE",
+                                color = MapRed,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 12.sp,
+                                letterSpacing = 1.sp
+                            )
+                            Text(
+                                "Forecast Engine offline. Risk zones are not verified.",
+                                color = Color.White.copy(alpha = 0.72f),
+                                fontSize = 10.sp
+                            )
+                        }
                     }
                 }
             }
         }
 
         if (following) {
-            Row(
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val speed = followFix?.takeIf { it.hasSpeed() }?.speed
-                val status = when {
-                    browsing -> "Recenter"
-                    followFix == null -> "Waiting for GPS"
-                    speed == null -> "Navigate"
-                    else -> "${kotlin.math.round(speed * 2.23694f).toInt()} mph"
+                activeInAppRoute?.let { route ->
+                    val userPos = currentLocation ?: route.origin
+                    val upcomingStep = resolveUpcomingManeuver(userPos, route.steps)
+                    val distToNextTurn = upcomingStep?.let { haversineMeters(userPos, it.location) }
+                    InAppRouteHudCard(
+                        route = route,
+                        upcomingStep = upcomingStep,
+                        distanceToNextTurnMeters = distToNextTurn,
+                        onElementClick = { element ->
+                            browsing = true
+                            scope.launch {
+                                cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(element.position, 16f), 500)
+                            }
+                        },
+                        onRecenter = {
+                            browsing = false
+                            scope.launch {
+                                cameraPositionState.animate(
+                                    CameraUpdateFactory.newLatLngZoom(currentLocation ?: route.origin, 15.5f),
+                                    500
+                                )
+                            }
+                        },
+                        onStopRoute = {
+                            activeInAppRoute = null
+                            searchedDestination = null
+                            exitNavigation()
+                        },
+                    )
                 }
-                ControlAction(status, Icons.Default.Navigation, true, Modifier.weight(1f)) { browsing = false }
-                ControlAction("Icon", Icons.Default.Palette, false, Modifier.weight(1f)) { showIcons = true }
-                ControlAction("2D View", Icons.Default.Layers, false, Modifier.weight(1f)) { exitNavigation() }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val speed = followFix?.takeIf { it.hasSpeed() }?.speed
+                    val status = when {
+                        browsing -> "Recenter"
+                        followFix == null -> "Waiting for GPS"
+                        speed == null -> "Navigate"
+                        else -> "${kotlin.math.round(speed * 2.23694f).toInt()} mph"
+                    }
+                    ControlAction(status, Icons.Default.Navigation, true, Modifier.weight(1f)) { browsing = false }
+                    ControlAction("Icon", Icons.Default.Palette, false, Modifier.weight(1f)) { showIcons = true }
+                    ControlAction("2D View", Icons.Default.Layers, false, Modifier.weight(1f)) {
+                        activeInAppRoute = null
+                        exitNavigation()
+                    }
+                }
             }
         } else if (tripReplay != null) {
             TripControls(
@@ -840,25 +1131,19 @@ fun RoyalMapScreen(
                     onToggle3D = {
                         follow3D = false
                         is3D = !is3D
-                        val target = CameraPosition.Builder(cameraPositionState.position)
-                            .tilt(if (is3D) 55f else 0f)
+                        val currentPos = cameraPositionState.position
+                        val targetTilt = if (is3D) clampTiltForZoom(55f, currentPos.zoom) else 0f
+                        val target = CameraPosition.Builder(currentPos)
+                            .tilt(targetTilt)
                             .build()
                         scope.launch {
                             cameraPositionState.animate(
                                 CameraUpdateFactory.newCameraPosition(target),
-                                900
+                                750
                             )
                         }
                     },
-                    isDarkMode = isDarkMode,
-                    onToggleDarkMode = {
-                        isDarkMode = !isDarkMode
-                        Toast.makeText(
-                            context,
-                            if (isDarkMode) "Map Dark Mode: Activated" else "Map Standard Mode: Activated",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    onMapLayers = { showMapLayers = !showMapLayers; if (showMapLayers) showIcons = false },
                 )
             }
             if (selectedTab == RoyalMapTab.REMINDERS) {
@@ -927,6 +1212,76 @@ fun RoyalMapScreen(
                 )
             }
         }
+
+        // Non-modal translucent glassmorphic floating panels (pan/zoom works outside, live preview stays open)
+        val hiddenZoneLabels = remember(hiddenZones, trackingState.safeZones, trackingState.riskZones) {
+            val familyZoneNames = buildMap {
+                trackingState.safeZones.forEach { put(zoneVisibilityKey(RoyalMapLayer.SAFE, it.id), it.name) }
+                trackingState.riskZones.forEach { put(zoneVisibilityKey(RoyalMapLayer.FAMILY_RISK, it.id), it.name) }
+            }
+            hiddenZones.associateWith { key ->
+                val shortId = key.substringAfter(':').takeLast(8).uppercase(Locale.ROOT)
+                familyZoneNames[key]?.takeIf(String::isNotBlank)
+                    ?: if (key.startsWith("FORECAST:")) "H3 $shortId" else shortId
+            }
+        }
+        RoyalMapLayersGlassPanel(
+            visible = showMapLayers,
+            style = baseStyle,
+            hiddenLayers = hiddenLayers,
+            hiddenZones = hiddenZoneLabels,
+            onStyle = {
+                preferredStyle = it
+                displayPreference.writeStyle(it)
+            },
+            onToggleLayer = { layer ->
+                hiddenLayers = if (layer.name in hiddenLayers) hiddenLayers - layer.name else hiddenLayers + layer.name
+                displayPreference.writeHiddenLayers(hiddenLayers)
+            },
+            onRestoreZone = { id ->
+                hiddenZones = hiddenZones - id
+                displayPreference.writeHiddenZones(hiddenZones)
+            },
+            onDismiss = { showMapLayers = false },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 128.dp, end = 12.dp),
+        )
+
+        NavigationIconPickerGlassPanel(
+            visible = showIcons,
+            selected = navigationIcon,
+            dismiss = { showIcons = false },
+            select = { selected ->
+                iconPreference.save(selected)
+                navigationIcon = selected
+            },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 128.dp, end = 12.dp),
+        )
+    }
+
+    if (showAddressSearch) {
+        RoyalMapAddressDialog(
+            hasDestination = searchedDestination != null,
+            onSelect = { destination ->
+                showAddressSearch = false
+                startInAppRoute(destination)
+            },
+            onOpenInMaps = { query ->
+                showAddressSearch = false
+                navigateToQuery(query)
+            },
+            onClear = {
+                searchedDestination = null
+                activeInAppRoute = null
+                showAddressSearch = false
+            },
+            onDismiss = { showAddressSearch = false },
+        )
     }
 
     val selectedZoneDetails = selectedFamilyZone ?: riskState.selectedNormalizedZone?.toRoyalMapZoneDetails()
@@ -934,6 +1289,17 @@ fun RoyalMapScreen(
         RoyalMapZoneDetailsSheet(
             details = details,
             onDismiss = {
+                selectedFamilyZone = null
+                riskVm.clearSelection()
+            },
+            onHideZone = {
+                val layer = when {
+                    selectedFamilyZone == null -> details.category.forecastLayer()
+                    details.category == RoyalMapZoneCategory.SAFE -> RoyalMapLayer.SAFE
+                    else -> RoyalMapLayer.FAMILY_RISK
+                }
+                hiddenZones = hiddenZones + zoneVisibilityKey(layer, details.id)
+                displayPreference.writeHiddenZones(hiddenZones)
                 selectedFamilyZone = null
                 riskVm.clearSelection()
             },
@@ -970,9 +1336,9 @@ fun RoyalMapScreen(
 
 private enum class RoyalMapTab { CONTROL, REMINDERS, SAFE, HISTORY }
 
-private enum class RoyalMapSignalType { CAMERA, POLICE, SPEED, PROTEST, THEFT, CYBER }
+internal enum class RoyalMapSignalType { CAMERA, POLICE, SPEED, PROTEST, THEFT, CYBER }
 
-private data class RoyalMapSignal(
+internal data class RoyalMapSignal(
     val id: String,
     val type: RoyalMapSignalType,
     val title: String,
@@ -1036,12 +1402,10 @@ private fun com.royalshield.app.features.riskprediction.data.remote.MapLayerPoin
 
 @Composable
 private fun SignalCircle(signal: RoyalMapSignal) {
-    Circle(
-        center = signal.position,
-        radius = signal.radiusMeters,
-        fillColor = signal.color.copy(alpha = 0.12f),
-        strokeColor = signal.color.copy(alpha = 0.82f),
-        strokeWidth = 2.5f
+    GroundOverlay(
+        position = GroundOverlayPosition.create(signal.position, (signal.radiusMeters * 2.2).toFloat()),
+        image = RadialGlowCache.get(signal.color),
+        transparency = 0.35f,
     )
 }
 
@@ -1100,16 +1464,14 @@ private fun RoyalMapHeader(
     onCenter: () -> Unit,
     forecast: String,
     lastGpsUpdate: String,
-    isDarkMode: Boolean,
-    onToggleDarkMode: () -> Unit,
     onChooseIcon: () -> Unit,
-    onOpenAgent: () -> Unit = {}
+    onOpenAgent: () -> Unit = {},
+    weatherBadge: String? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(12.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(
                 Brush.verticalGradient(
@@ -1131,29 +1493,17 @@ private fun RoyalMapHeader(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text("ROYAL MAP PRO", color = RoyalGold, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("Forecast: $forecast Â· GPS $lastGpsUpdate", color = Color(0xFFF0EAD6).copy(alpha = 0.72f), fontSize = 11.sp, maxLines = 2)
-        }
-        IconButton(
-            onClick = onToggleDarkMode,
-            modifier = Modifier
-                .padding(end = 4.dp)
-                .size(36.dp)
-                .background(
-                    if (isDarkMode) RoyalGold.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f),
-                    CircleShape
-                )
-                .border(
-                    1.dp,
-                    if (isDarkMode) RoyalGold.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.30f),
-                    CircleShape
-                )
-        ) {
-            Icon(
-                if (isDarkMode) Icons.Default.DarkMode else Icons.Default.LightMode,
-                contentDescription = if (isDarkMode) "Disable Dark Mode" else "Enable Dark Mode",
-                tint = if (isDarkMode) RoyalGold else Color.White,
-                modifier = Modifier.size(18.dp)
-            )
+            val subtitle = buildString {
+                append("Forecast: ")
+                append(forecast)
+                append(" · GPS ")
+                append(lastGpsUpdate)
+                if (!weatherBadge.isNullOrBlank()) {
+                    append(" · ")
+                    append(weatherBadge)
+                }
+            }
+            Text(subtitle, color = Color(0xFFF0EAD6).copy(alpha = 0.72f), fontSize = 11.sp, maxLines = 2)
         }
         IconButton(onClick = onChooseIcon, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Default.Palette, contentDescription = "Navigation icon", tint = RoyalGold)
@@ -1357,8 +1707,7 @@ private fun RoyalMapControlPanel(
     onRefresh: () -> Unit,
     is3D: Boolean,
     onToggle3D: () -> Unit,
-    isDarkMode: Boolean,
-    onToggleDarkMode: () -> Unit
+    onMapLayers: () -> Unit,
 ) {
     RoyalMapSheet {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1377,11 +1726,11 @@ private fun RoyalMapControlPanel(
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             ControlAction(
-                label = if (isDarkMode) "Dark Map ON" else "Dark Map OFF",
-                icon = if (isDarkMode) Icons.Default.DarkMode else Icons.Default.LightMode,
-                active = isDarkMode,
+                label = stringResource(R.string.royal_map_layers),
+                icon = Icons.Default.Layers,
+                active = false,
                 modifier = Modifier.weight(1f),
-                onClick = onToggleDarkMode
+                onClick = onMapLayers
             )
             ControlAction(
                 label = if (is3D) "2D View" else "3D View",
@@ -1601,7 +1950,7 @@ private fun AddReminderDialog(pin: LatLng?, onDismiss: () -> Unit, onSave: (Stri
                         onValueChange = { address = it.take(300); failure = null },
                         label = { Text("Destination address") }, singleLine = true)
                 } else Text("Selected map pin", color = Color.White)
-                Text("Save for this session and open Google Maps for directions.", color = Color.LightGray, fontSize = 12.sp)
+                Text("Save for this session and pin directly on Royal Map.", color = Color.LightGray, fontSize = 12.sp)
                 failure?.let { Text(it, color = Color(0xFFFFABA5)) }
             }
         },
@@ -1609,20 +1958,19 @@ private fun AddReminderDialog(pin: LatLng?, onDismiss: () -> Unit, onSave: (Stri
             TextButton(enabled = !resolving && (pin != null || address.isNotBlank()), onClick = {
                 resolving = true
                 scope.launch {
-                    val target = pin ?: kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        @Suppress("DEPRECATION")
-                        runCatching {
-                            Geocoder(context, Locale.getDefault()).getFromLocationName(address.trim(), 1)
-                                ?.firstOrNull()?.takeIf { it.hasLatitude() && it.hasLongitude() }
-                                ?.let { LatLng(it.latitude, it.longitude) }
-                        }.getOrNull()
+                    val target = pin ?: try {
+                        findRoyalMapAddresses(context, address.trim(), 1).firstOrNull()?.position
+                    } catch (_: IOException) {
+                        null
+                    } catch (_: IllegalArgumentException) {
+                        null
                     }
                     resolving = false
                     if (target == null) failure = "Could not locate this address. Include city and country, or long-press the map."
                     else onSave(name.ifBlank { "Destination" }, address.ifBlank { "Selected pin" }, target)
                 }
             }) {
-                Text(if (resolving) "LOCATING…" else if (failure != null) "RETRY" else "SAVE & NAVIGATE", color = RoyalGold, fontWeight = FontWeight.Bold)
+                Text(if (resolving) "LOCATING…" else if (failure != null) "RETRY" else "SAVE ON MAP", color = RoyalGold, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

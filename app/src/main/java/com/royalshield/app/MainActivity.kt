@@ -1,5 +1,6 @@
 package com.royalshield.app
 
+import com.royalshield.app.ui.theme.RoyalText
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.Date
 
@@ -11,7 +12,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
@@ -43,7 +43,6 @@ import com.google.android.gms.location.LocationServices
 import com.royalshield.app.ui.navigation.RoyalShieldNavGraph
 import com.royalshield.app.ui.components.RoyalShieldBottomBar
 import com.royalshield.app.ui.theme.*
-import com.royalshield.app.managers.TwilioManager
 import com.royalshield.app.managers.BillingManager
 import com.royalshield.app.managers.PreferencesManager
 import com.royalshield.app.ui.screens.PremiumEliteScreen
@@ -56,7 +55,7 @@ import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.delay
 import com.royalshield.app.features.smarthome.google.GoogleHomeClientManager
 
-class MainActivity : ComponentActivity() {
+class MainActivity : LocalizedActivity() {
 
     // State to hold the current theme style AND dark mode
     private val _themeStyle = mutableStateOf("Gold")
@@ -351,15 +350,9 @@ fun SplashScreen(onTimeout: () -> Unit) {
                     "24/7",
                     color = Color.Gray,
                     fontSize = 12.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif
+                    fontFamily = RoyalText
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Matrix Gold Protection",
-                color = Color.Gray.copy(alpha = 0.85f),
-                fontSize = 10.sp
-            )
         }
     }
 }
@@ -423,7 +416,7 @@ fun SplashScreenLegacy(onTimeout: () -> Unit) {
                 )
             ) {
                 Text(
-                    "âš¡ Next-Level Cybersecurity at Your Fingertips",
+                    "Cybersecurity at Your Fingertips",
                     color = RoyalGold,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
@@ -477,7 +470,7 @@ fun SplashScreenLegacy(onTimeout: () -> Unit) {
                     "24/7",
                     color = Color.Gray,
                     fontSize = 12.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif
+                    fontFamily = RoyalText
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -528,7 +521,11 @@ fun RoyalShieldApp(
                 billingManager = billingManager,
                 showAds = showAds,
                 onTriggerSOS = {
-                    com.royalshield.app.SosManager.triggerSos(context)
+                    if (SosManager.emergencyNumbers(context).isEmpty()) {
+                        navController.navigate("contacts") { launchSingleTop = true }
+                    } else {
+                        SosManager.triggerSos(context)
+                    }
                 },
                 onSignedOut = onSignedOut
             )

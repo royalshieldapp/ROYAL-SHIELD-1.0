@@ -1,7 +1,7 @@
 package com.royalshield.app
 
+import com.royalshield.app.ui.theme.RoyalText
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.royalshield.app.managers.crypto.PqcManager
@@ -23,7 +22,7 @@ import org.bouncycastle.pqc.crypto.crystals.kyber.KyberKeyPairGenerator
 import org.bouncycastle.pqc.crypto.crystals.kyber.KyberParameters
 import java.security.Security
 
-class PqcTestActivity : ComponentActivity() {
+class PqcTestActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -143,7 +142,7 @@ fun PqcTestScreen() {
         ) {
             Text(
                 text = logText,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = RoyalText,
                 fontSize = 12.sp,
                 color = Color.LightGray
             )

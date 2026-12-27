@@ -370,7 +370,12 @@ private fun CreateInviteButton(
     } ?: false
 
     RoyalGoldButton(
-        text = if (isCreating) "CREATING INVITE..." else if (canCreate) "CREATE NEW INVITE" else "LIMIT REACHED",
+        text = when {
+            isCreating -> "CREATING INVITE..."
+            userPlanData == null -> "INVITES UNAVAILABLE"
+            canCreate -> "CREATE NEW INVITE"
+            else -> "LIMIT REACHED"
+        },
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()

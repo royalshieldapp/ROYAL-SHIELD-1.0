@@ -11,7 +11,7 @@ geoalchemy2>=0.14.2
 pydantic>=2.0.0,<3
 pydantic-settings>=2.0.0,<3
 
-h3>=3.7.6
+h3>=3.7.6,<4
 geopy>=2.4.1
 pyproj>=3.6.1
 

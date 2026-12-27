@@ -12,6 +12,7 @@ import com.royalshield.app.features.intel.models.Monitor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -48,6 +49,10 @@ class IntelHubViewModel(
                 settingsRepository.getAppSettings()
             ) { monitors, iocs, alerts, settings ->
                 IntelHubUiState.Content(monitors, iocs, alerts, settings)
+            }.catch { error ->
+                _uiState.value = IntelHubUiState.Error(
+                    error.localizedMessage ?: "Unable to load intelligence data"
+                )
             }.collect { state ->
                 _uiState.value = state
             }

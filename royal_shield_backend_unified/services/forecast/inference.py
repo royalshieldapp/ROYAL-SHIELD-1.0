@@ -21,6 +21,13 @@ class InferenceUnavailableError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class FeatureContribution:
+    feature: str
+    value: float
+    contribution: float
+
+
+@dataclass(frozen=True)
 class CellPrediction:
     status: str
     h3_cell: str
@@ -30,6 +37,7 @@ class CellPrediction:
     model_version: str
     sources: tuple[str, ...]
     data_freshness: date
+    contributions: tuple[FeatureContribution, ...] = ()
 
 
 class ForecastInferenceService:
@@ -43,12 +51,14 @@ class ForecastInferenceService:
         horizon_days: int,
         as_of: date,
         artifact: LoadedArtifact | None = None,
+        explain: bool = False,
     ) -> CellPrediction:
         return self.predict_cells(
             (h3_cell,),
             horizon_days=horizon_days,
             as_of=as_of,
             artifact=artifact,
+            explain=explain,
         )[0]
 
     def predict_cells(
@@ -59,6 +69,7 @@ class ForecastInferenceService:
         as_of: date,
         artifact: LoadedArtifact | None = None,
         observations: Sequence[ForecastObservation] | None = None,
+        explain: bool = False,
     ) -> tuple[CellPrediction, ...]:
         """Predict multiple verified cells with one artifact load and one model pass."""
 
@@ -154,16 +165,28 @@ class ForecastInferenceService:
             booster.load_model(bytearray(artifact.artifact_bytes))
             matrix = xgb.DMatrix(np.asarray(feature_rows, dtype=float))
             predicted_counts = booster.predict(matrix)
+            contributions = booster.predict(matrix, pred_contribs=True) if explain else None
         except Exception as error:
             raise InferenceUnavailableError("artifact inference failed") from error
 
         results: list[CellPrediction] = []
-        for cell, raw_prediction, (latest_date, sources) in zip(
+        for index, (cell, raw_prediction, (latest_date, sources)) in enumerate(zip(
             cells, predicted_counts, metadata, strict=True
-        ):
-            predicted_count = max(0.0, float(raw_prediction))
-            if not math.isfinite(predicted_count):
+        )):
+            if not math.isfinite(raw_prediction):
                 raise InferenceUnavailableError("artifact inference is not finite")
+            predicted_count = max(0.0, float(raw_prediction))
+            factors = ()
+            if contributions is not None:
+                weights = contributions[index]
+                if len(weights) != len(feature_schema) + 1 or not np.isfinite(weights).all():
+                    raise InferenceUnavailableError("artifact explanation is invalid")
+                factors = tuple(
+                    FeatureContribution(name, value, float(weight))
+                    for name, value, weight in zip(
+                        feature_schema, feature_rows[index], weights[:-1], strict=True
+                    )
+                )
 
             freshness_days = (as_of - latest_date).days
             if freshness_days < 0:
@@ -181,6 +204,7 @@ class ForecastInferenceService:
                     model_version=artifact.version,
                     sources=sources,
                     data_freshness=latest_date,
+                    contributions=factors,
                 )
             )
         return tuple(results)

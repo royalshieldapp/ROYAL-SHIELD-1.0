@@ -3,7 +3,6 @@ package com.royalshield.app.data
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.firestore
 import com.google.firebase.Firebase
-import com.royalshield.app.managers.PreferencesManager
 import kotlinx.coroutines.tasks.await
 import java.util.Date
 
@@ -32,11 +31,11 @@ class SosRepository {
     ): Boolean {
         return try {
             val user = auth.currentUser
-            val userId = user?.uid ?: "anonymous_${PreferencesManager.getEmergencyPhone()}"
-            
+            val userId = user?.uid ?: return false
+
             val alert = SosAlert(
                 userId = userId,
-                userEmail = user?.email,
+                userEmail = user.email,
                 timestamp = Date(),
                 location = if (latitude != null && longitude != null) GeoPointData(latitude, longitude) else null,
                 batteryLevel = batteryLevel,
@@ -49,7 +48,6 @@ class SosRepository {
             
             true
         } catch (e: Exception) {
-            e.printStackTrace()
             false
         }
     }

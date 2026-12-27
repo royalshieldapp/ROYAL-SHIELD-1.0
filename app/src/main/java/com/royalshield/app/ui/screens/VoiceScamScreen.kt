@@ -70,12 +70,11 @@ fun VoiceScamScreen(onBack: () -> Unit) {
     val surfaceColor = Color(0xFF121216)
 
     var isDeepAnalysisEnabled by remember { mutableStateOf(false) }
-    var isAutoBlockEnabled by remember { mutableStateOf(true) }
+    var isAutoBlockEnabled by remember { mutableStateOf(false) }
 
     // Live metrics from PreferencesManager
     var callsScreened by remember { mutableIntStateOf(com.royalshield.app.managers.PreferencesManager.getVoiceCallsScreened()) }
     var threatsBlocked by remember { mutableIntStateOf(com.royalshield.app.managers.PreferencesManager.getVoiceThreatsBlocked()) }
-    var uptimeMinutes by remember { mutableIntStateOf(1440) } // 24h in minutes
 
     // Update from PreferencesManager periodically
     LaunchedEffect(isEnabled) {
@@ -209,7 +208,7 @@ fun VoiceScamScreen(onBack: () -> Unit) {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = if (isEnabled) "VOICE MONITORING ACTIVE" else "MONITORING DISABLED",
+                        text = if (isEnabled) "CALL SCREENING ROLE ACTIVE" else "MONITORING DISABLED",
                         color = statusColor,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp,
@@ -219,8 +218,8 @@ fun VoiceScamScreen(onBack: () -> Unit) {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        "Protecting against Deepfake and Voice Cloning scams in real-time.",
-                        color = Color.White.copy(alpha = 0.5f),
+                        "Analysis unavailable: no verified voice scam provider is configured. Incoming calls are allowed.",
+                        color = Color.White.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center
                     )
@@ -251,9 +250,9 @@ fun VoiceScamScreen(onBack: () -> Unit) {
                 LiveMetricCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Default.Timer,
-                    value = "${uptimeMinutes / 60}h",
-                    label = "Uptime",
-                    accentColor = activeGreen
+                    value = "—",
+                    label = "Provider",
+                    accentColor = Color.Gray
                 )
             }
 
@@ -269,7 +268,7 @@ fun VoiceScamScreen(onBack: () -> Unit) {
 
             VoiceSettingsToggleItem(
                 title = "Live Call Analysis",
-                subtitle = "Screen incoming calls for synthetic voices.",
+                subtitle = "Assigns Android call screening role. Provider analysis is currently unavailable.",
                 icon = Icons.Default.Security,
                 checked = isEnabled,
                 onCheckedChange = { checked ->
@@ -303,20 +302,20 @@ fun VoiceScamScreen(onBack: () -> Unit) {
 
             VoiceSettingsToggleItem(
                 title = "Deep Context Scan",
-                subtitle = "Analyze speech patterns for urgent scam behaviors.",
+                subtitle = "Unavailable — requires consented audio analysis provider.",
                 icon = Icons.Default.Analytics,
                 checked = isDeepAnalysisEnabled,
-                onCheckedChange = { isDeepAnalysisEnabled = it }
+                onCheckedChange = { /* Unavailable until a real provider is configured */ }
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
             VoiceSettingsToggleItem(
                 title = "Auto-Block High Risk",
-                subtitle = "Automatically reject calls above 90% scam score.",
+                subtitle = "Unavailable — no verified call reputation provider is connected.",
                 icon = Icons.Default.Block,
                 checked = isAutoBlockEnabled,
-                onCheckedChange = { isAutoBlockEnabled = it }
+                onCheckedChange = { /* Unavailable until a real provider is configured */ }
             )
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -331,27 +330,17 @@ fun VoiceScamScreen(onBack: () -> Unit) {
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ScamHistoryItem(
-                    phone = "+44 20 7946 0123",
-                    time = "10:45 AM",
-                    risk = "92% CRITICAL",
-                    verdict = "AI Voice Deepfake Detected",
-                    color = Color(0xFFFF5252)
-                )
-                ScamHistoryItem(
-                    phone = "+1 800 555 0199",
-                    time = "Yesterday",
-                    risk = "65% SUSPICIOUS",
-                    verdict = "Neural Pattern Mismatch",
-                    color = gold
-                )
-                ScamHistoryItem(
-                    phone = "+34 600 123 456",
-                    time = "Feb 10",
-                    risk = "12% SAFE",
-                    verdict = "Verified Human Signature",
-                    color = activeGreen
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = surfaceColor.copy(alpha = 0.9f)),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, gold.copy(alpha = 0.25f))
+            ) {
+                Text(
+                    text = "No verified call assessments recorded yet.",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(16.dp)
                 )
             }
 
@@ -370,7 +359,7 @@ fun VoiceScamScreen(onBack: () -> Unit) {
                     Icon(Icons.Default.Info, null, tint = gold)
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        "Our neural engine analyzes vocal artifacts during the first 5 seconds of the call to verify caller authenticity.",
+                        "Android CallScreeningService does not expose call audio. Real-time call scoring stays unavailable until a verified reputation or consented audio provider is configured.",
                         color = Color.White,
                         fontSize = 13.sp
                     )

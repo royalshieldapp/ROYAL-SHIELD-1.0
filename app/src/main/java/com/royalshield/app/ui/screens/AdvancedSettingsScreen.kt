@@ -207,67 +207,6 @@ fun AdvancedSettingsScreen(onBackPressed: () -> Unit) {
                     )
                 }
 
-                // D-ID Agent Config Section
-                AdvancedSettingsSection(title = "AI Avatar Agent (D-ID)", icon = Icons.Default.Face) {
-                    var apiKeyInput by remember { mutableStateOf(PreferencesManager.getDidApiKey() ?: "") }
-                    var agentIdInput by remember { mutableStateOf(PreferencesManager.getDidAgentId() ?: "") }
-
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.elevatedCardColors(
-                            containerColor = Color(0xFF2A2A2A).copy(alpha = 0.95f)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text("Configure your D-ID Agent credentials to enable the 3D talking avatar.", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
-
-                            OutlinedTextField(
-                                value = apiKeyInput,
-                                onValueChange = { apiKeyInput = it },
-                                label = { Text("D-ID API Key", color = Color.Gray) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    focusedBorderColor = RoyalGold,
-                                    unfocusedBorderColor = Color.Gray
-                                )
-                            )
-
-                            OutlinedTextField(
-                                value = agentIdInput,
-                                onValueChange = { agentIdInput = it },
-                                label = { Text("D-ID Agent ID", color = Color.Gray) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    focusedBorderColor = RoyalGold,
-                                    unfocusedBorderColor = Color.Gray
-                                )
-                            )
-
-                            CyberButtonRect(
-                                text = "Save D-ID Credentials",
-                                icon = Icons.Default.Save,
-                                color = RoyalGold,
-                                onClick = {
-                                    PreferencesManager.saveDidApiKey(apiKeyInput)
-                                    PreferencesManager.saveDidAgentId(agentIdInput)
-                                    android.widget.Toast.makeText(context, "D-ID Config Saved", android.widget.Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-
                 // 4. Support & Feedback Section
                 AdvancedSettingsSection(title = "Support & Feedback", icon = Icons.Default.Favorite) {
                     ElevatedCard(

@@ -3,7 +3,6 @@ package com.royalshield.app
 import android.os.Bundle
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -14,7 +13,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.royalshield.app.ui.theme.RoyalGold
 import com.royalshield.app.ui.theme.Royal_shieldTheme
 
-class TermsActivity : ComponentActivity() {
+class TermsActivity : LocalizedActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

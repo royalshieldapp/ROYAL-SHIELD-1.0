@@ -92,8 +92,8 @@ class BillingManager(
 
             override fun onBillingServiceDisconnected() {
                 _billingConnectionReady.value = false
-                Log.w(TAG, "Billing service disconnected")
-                // Retry connection
+                Log.w(TAG, "Billing service disconnected; reconnecting")
+                billingClient?.startConnection(this)
             }
         })
     }
@@ -112,6 +112,9 @@ class BillingManager(
      */
     suspend fun queryProducts(): List<com.royalshield.app.models.ProductInfo> {
         return try {
+            if (billingClient == null) {
+                initialize()
+            }
             val ready = _billingConnectionReady.value ||
                 withTimeoutOrNull(5_000L) {
                     _billingConnectionReady.first { it }
@@ -172,6 +175,7 @@ class BillingManager(
 
             allDetails.map { detail ->
                 val price = detail.oneTimePurchaseOfferDetails?.formattedPrice
+                    ?: detail.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice
                     ?: detail.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()?.formattedPrice
                     ?: "N/A"
                 com.royalshield.app.models.ProductInfo(
@@ -206,6 +210,7 @@ class BillingManager(
         _purchaseState.value = PurchaseState.Loading
 
         val offerToken = productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken
+            ?: productDetails.oneTimePurchaseOfferDetailsList?.firstOrNull()?.offerToken
         val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(productDetails)
             .apply {

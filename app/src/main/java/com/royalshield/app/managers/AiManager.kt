@@ -3,6 +3,7 @@ package com.royalshield.app.managers
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.royalshield.app.BuildConfig
 import com.royalshield.app.managers.PreferencesManager
 import okhttp3.Call
 import okhttp3.Callback
@@ -15,6 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
@@ -32,7 +34,11 @@ class AiManager {
 
     private val executor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
-    private val client = OkHttpClient()
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(35, TimeUnit.SECONDS)
+        .readTimeout(35, TimeUnit.SECONDS)
+        .writeTimeout(35, TimeUnit.SECONDS)
+        .build()
     private val _prompts = MutableSharedFlow<String>(replay = 5)
     val prompts = _prompts.asSharedFlow()
     
@@ -67,7 +73,7 @@ class AiManager {
         val systemInstruction = if (prompt.contains("Voice Command:")) {
             "You are the Royal Security Sentinel (RS-Sentinel), the core intelligence of the Royal Shield ecosystem. " +
             "Your purpose is to assist the user in securing their device. " +
-            "Keep your responses authoritative, polite, and extremely concise (1-2 sentences maximum, under 100 characters where possible) because your replies are spoken aloud and rendered as a 3D talking avatar video.\n\n"
+            "Keep your responses authoritative, polite, and extremely concise (1-2 sentences maximum, under 100 characters where possible) because your replies are spoken aloud.\n\n"
         } else {
             "You are AntiGravity, an advanced cybersecurity AI agent. Keep responses concise, technical, and formatted with bullet points.\n\n"
         }
@@ -127,7 +133,7 @@ class AiManager {
                     }
                 } else {
                     Log.e("AiManager", "Gemini HTTP Error: ${response.code} - $responseBody")
-                    val errMsg = "Gemini AI Error: ${response.code} (Check your API Key in Settings)"
+                    val errMsg = "Cloud analysis is unavailable. Please try again later."
                     scope.launch { _prompts.emit("!!! HUB_ERROR: $errMsg") }
                     handler.post { onResult(errMsg) }
                 }
@@ -147,11 +153,12 @@ class AiManager {
     private fun performBackendAiAnalysis(type: String, prompt: String, onResult: (String) -> Unit) {
         val jsonBody = JSONObject().apply {
             put("prompt", prompt)
-            put("model", "gpt-3.5-turbo") // Optional, if backend supports it
+            put("message", prompt)
         }
 
+        val baseUrl = BuildConfig.API_BASE_URL.ifBlank { "https://server-beckend.onrender.com" }.trimEnd('/')
         val request = Request.Builder()
-            .url("https://server-beckend.onrender.com/api/assistant/chat")
+            .url("$baseUrl/api/assistant/chat")
             .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
@@ -167,7 +174,8 @@ class AiManager {
                 if (response.isSuccessful && responseBody != null) {
                     try {
                         val json = JSONObject(responseBody)
-                        val content = json.optString("response")
+                        val content = json.optString("reply")
+                            .ifEmpty { json.optString("response") }
                             .ifEmpty { json.optString("message") }
                             .ifEmpty { json.optString("data") }
                             .ifEmpty { "Received content from server." }

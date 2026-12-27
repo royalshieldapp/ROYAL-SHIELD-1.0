@@ -5,7 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 enum class UrlSafety {
-    SAFE, SUSPICIOUS, MALICIOUS
+    SAFE, SUSPICIOUS, MALICIOUS, UNVERIFIED
 }
 
 data class ScanResult(
@@ -31,7 +31,8 @@ object QrSecurityManager {
             when (vtResult.verdict) {
                 "malicious" -> ScanResult(url, UrlSafety.MALICIOUS, vtResult.reason)
                 "suspicious" -> ScanResult(url, UrlSafety.SUSPICIOUS, vtResult.reason)
-                else -> ScanResult(url, UrlSafety.SAFE, vtResult.reason)
+                "safe" -> ScanResult(url, UrlSafety.SAFE, vtResult.reason)
+                else -> localAnalysis(url)
             }
         } catch (e: Exception) {
             // API failed, fall back to local heuristics
@@ -52,7 +53,7 @@ object QrSecurityManager {
                 ScanResult(url, UrlSafety.SUSPICIOUS, "Non-Standard Protocol")
             }
             else -> {
-                ScanResult(url, UrlSafety.SAFE)
+                ScanResult(url, UrlSafety.UNVERIFIED, "Online reputation not verified.")
             }
         }
     }

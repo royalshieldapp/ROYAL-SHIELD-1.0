@@ -25,16 +25,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.royalshield.app.R
 import com.royalshield.app.ui.screens.RoyalMapZoneCategory
 import com.royalshield.app.ui.screens.RoyalMapZoneDetails
 import com.royalshield.app.ui.theme.RoyalGold
@@ -45,6 +48,7 @@ fun RoyalMapZoneDetailsSheet(
     details: RoyalMapZoneDetails,
     onDismiss: () -> Unit,
     onCenterZone: (() -> Unit)? = null,
+    onHideZone: (() -> Unit)? = null,
 ) {
     val categoryColor = when (details.category) {
         RoyalMapZoneCategory.SAFE -> Color(0xFF00E676)
@@ -156,6 +160,11 @@ fun RoyalMapZoneDetailsSheet(
                     fontSize = 13,
                     icon = Icons.Default.GpsFixed,
                 )
+            }
+            if (onHideZone != null) {
+                TextButton(onClick = onHideZone, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.royal_map_hide_zone), color = RoyalGold)
+                }
             }
             Spacer(Modifier.height(12.dp))
         }

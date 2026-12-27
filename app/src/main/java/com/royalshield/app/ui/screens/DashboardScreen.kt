@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Size
 import com.royalshield.app.ui.components.ShieldStatusBackground
 import com.royalshield.app.ui.components.CyberButtonRound
@@ -193,6 +195,17 @@ fun DashboardScreen(
                 )
             )
         }
+        // Subtle falling Matrix numbers layered over the existing background
+        val matrixDensity = androidx.compose.ui.platform.LocalDensity.current
+        com.royalshield.app.ui.components.MatrixRainBackground(
+            color = RoyalGold,
+            fontSize = with(matrixDensity) { 11.dp.toPx() },
+            columnWidthDp = 20,
+            backgroundColor = Color.Transparent,
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(0.32f)
+        )
 
         // Use transparent container so gradient shows through
         RoyalGradientBackground(containerColor = Color.Transparent) {
@@ -451,6 +464,7 @@ fun DashboardScreen(
                                         brush = Brush.sweepGradient(item.gradientColors),
                                         shape = RoundedCornerShape(16.dp)
                                     )
+                                    .dashboardGoldFrame()
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -530,6 +544,7 @@ fun DashboardScreen(
                                         brush = Brush.sweepGradient(item.gradientColors),
                                         shape = RoundedCornerShape(16.dp)
                                     )
+                                    .dashboardGoldFrame()
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -707,35 +722,6 @@ fun DashboardScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        IconButton(
-                            onClick = { showTextAssistant = true },
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF11131A))
-                                .border(1.dp, RoyalGold, CircleShape)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Chat,
-                                contentDescription = "Text Assistant",
-                                tint = RoyalGold
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        IconButton(
-                            onClick = { showVoiceAssistant = true },
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(RoyalGold)
-                        ) {
-                            Icon(
-                                Icons.Default.Mic,
-                                contentDescription = "Voice Assistant",
-                                tint = Color.Black
-                            )
-                        }
                     }
                 }
 
@@ -762,7 +748,7 @@ fun DashboardScreen(
                                 VoiceDestination.AI_CHAT -> showTextAssistant = true
                                 VoiceDestination.UNKNOWN -> Toast.makeText(
                                     context,
-                                    "No reconocí esa función. Intenta decir VPN, QR, phishing, SOS o ajustes.",
+                                    "I couldn't match that request. Try saying VPN, QR scanner, phishing, SOS, or settings.",
                                     Toast.LENGTH_LONG,
                                 ).show()
                             }
@@ -785,7 +771,7 @@ fun DashboardScreen(
                     modifier = Modifier.padding(horizontal = 6.dp)
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                DashboardGoldHeader(Modifier.padding(horizontal = 6.dp))
 
                 // DASHBOARD GRID - 8 feature cards, then Tracking Shield full-width
                 Column(
@@ -936,9 +922,9 @@ fun DashboardScreen(
                     }
 
 
-                    // ROW 7: Tracking Shield spans the full hub width
+                    // Royal Map spans the full hub width.
                     FeatureCard(
-                        title = "Tracking Shield",
+                        title = "Royal Map",
                         icon = Icons.Filled.LocationOn,
                         imageRes = RoyalIcons.TrackingChild,
                         neonColor = com.royalshield.app.ui.theme.NeonGreen,
@@ -1201,6 +1187,24 @@ private fun ThreatPill(text: String, color: Color) {
 }
 
 @Composable
+private fun DashboardGoldHeader(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(R.drawable.bg_category_header_gold_rounded),
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier = modifier.fillMaxWidth().height(44.dp),
+    )
+}
+
+@Composable
+private fun Modifier.dashboardGoldFrame(): Modifier = paint(
+    painter = painterResource(R.drawable.card_frame_gold),
+    sizeToIntrinsics = false,
+    contentScale = ContentScale.FillBounds,
+    alpha = 0.24f,
+)
+
+@Composable
 private fun DashboardCommandCenter(
     items: List<ActionItem>,
     onOpenNotifications: () -> Unit,
@@ -1218,66 +1222,72 @@ private fun DashboardCommandCenter(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color.Black.copy(alpha = 0.58f))
-                .border(1.dp, RoyalGold.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+                .height(48.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .clickable { isExpanded = !isExpanded }
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            Image(
+                painter = painterResource(R.drawable.bg_category_header_gold_rounded),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize()
+            )
             Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text(
-                        text = "CONTROL",
-                        color = RoyalGold,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
-                    )
-                    Text(
-                        text = if (isExpanded) "Mini panel active" else "Tap to open",
-                        color = Color.White.copy(alpha = 0.62f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .height(30.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            if (openItems > 0) Color(0xFFFF3B30).copy(alpha = 0.16f)
-                            else Color(0xFF00FF94).copy(alpha = 0.13f)
-                        )
-                        .border(
-                            1.dp,
-                            if (openItems > 0) Color(0xFFFF3B30).copy(alpha = 0.48f)
-                            else Color(0xFF00FF94).copy(alpha = 0.42f),
-                            RoundedCornerShape(16.dp)
-                        )
-                        .padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = if (openItems > 0) "$openItems ALERTS" else "CLEAR",
-                        color = if (openItems > 0) Color(0xFFFF8A80) else Color(0xFF00FF94),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            text = "CONTROL",
+                            color = RoyalGold,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = if (isExpanded) "Mini panel active" else "Tap to open",
+                            color = Color.White.copy(alpha = 0.72f),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Transparent)
+                            .border(
+                                1.2.dp,
+                                if (openItems > 0) Color(0xFFFF3B30).copy(alpha = 0.85f)
+                                else Color(0xFF00FF94).copy(alpha = 0.85f),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (openItems > 0) "$openItems ALERTS" else "CLEAR",
+                            color = if (openItems > 0) Color(0xFFFF8A80) else Color(0xFF00FF94),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
@@ -1318,13 +1328,18 @@ private fun DashboardCommandCenter(
                     )
                 }
 
-                MiniControlButton(
-                    icon = Icons.AutoMirrored.Filled.List,
-                    label = if (showCommandLog) "Hide Command Log" else "Command Log",
-                    accent = if (showCommandLog) Color(0xFF00FF94) else RoyalGold,
+                Box(
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = { showCommandLog = !showCommandLog }
-                )
+                    contentAlignment = Alignment.Center
+                ) {
+                    MiniControlButton(
+                        icon = Icons.AutoMirrored.Filled.List,
+                        label = if (showCommandLog) "Hide Command Log" else "Command Log",
+                        accent = if (showCommandLog) Color(0xFF00FF94) else RoyalGold,
+                        compact = true,
+                        onClick = { showCommandLog = !showCommandLog }
+                    )
+                }
 
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showCommandLog,
@@ -1351,29 +1366,31 @@ private fun MiniControlButton(
     label: String,
     accent: Color,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
+    val shape = RoundedCornerShape(if (compact) 14.dp else 16.dp)
     Row(
         modifier = modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(accent.copy(alpha = 0.12f))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+            .height(if (compact) 34.dp else 40.dp)
+            .clip(shape)
+            .background(Color.Transparent)
+            .border(1.2.dp, accent.copy(alpha = 0.85f), shape)
             .clickable { onClick() }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = if (compact) 12.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = accent,
-            modifier = Modifier.size(19.dp)
+            modifier = Modifier.size(if (compact) 15.dp else 18.dp)
         )
         Text(
             text = label,
             color = Color.White,
-            fontSize = 12.sp,
+            fontSize = if (compact) 11.sp else 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
@@ -1587,6 +1604,7 @@ private fun CommandLogStatusPanel(
                         .clip(RoundedCornerShape(18.dp))
                         .background(statusColor.copy(alpha = 0.12f))
                         .border(1.dp, statusColor.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                        .then(if (!hasOpenItems) Modifier.dashboardGoldFrame() else Modifier)
                         .clickable {
                             selectedFilter = if (hasOpenItems) {
                                 if (selectedFilter == CommandLogFilter.OPEN) null else CommandLogFilter.OPEN
@@ -1934,7 +1952,7 @@ fun FeatureCard(
         imageVisible = true
     }
 
-    // Sliding Gradient Animation
+    // Sliding Gradient Animation + subtle staggered floating motion
     val infiniteTransition = rememberInfiniteTransition(label = "neon_slide")
     val offset by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -1943,6 +1961,29 @@ fun FeatureCard(
             animation = tween(15000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ), label = "offset"
+    )
+    var touchTiltX by remember { mutableFloatStateOf(0f) }
+    var touchTiltY by remember { mutableFloatStateOf(0f) }
+    var touchPressed by remember { mutableStateOf(false) }
+    val animTouchTiltX by animateFloatAsState(
+        targetValue = touchTiltX,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "touch_tilt_x"
+    )
+    val animTouchTiltY by animateFloatAsState(
+        targetValue = touchTiltY,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "touch_tilt_y"
+    )
+    val animTouchScale by animateFloatAsState(
+        targetValue = if (touchPressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "touch_scale"
+    )
+    val animTouchTranslateY by animateFloatAsState(
+        targetValue = if (touchPressed) 8f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "touch_translate_y"
     )
 
     val brush = if (borderAnimation) {
@@ -1965,11 +2006,33 @@ fun FeatureCard(
     Card(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        val active = event.changes.firstOrNull { it.pressed }
+                        if (active != null && size.width > 0 && size.height > 0) {
+                            touchPressed = true
+                            val normX = ((active.position.x / size.width) - 0.5f) * 2f
+                            val normY = ((active.position.y / size.height) - 0.5f) * 2f
+                            touchTiltY = (normX * 18f).coerceIn(-18f, 18f)
+                            touchTiltX = (-normY * 15f).coerceIn(-15f, 15f)
+                        } else {
+                            touchPressed = false
+                            touchTiltX = 0f
+                            touchTiltY = 0f
+                        }
+                    }
+                }
+            }
             .graphicsLayer {
-                rotationY = baseRotationY + (backgroundOffset.x / 24f) * 9f
-                rotationX = 2f - (backgroundOffset.y / 14f) * 6f
+                scaleX = animTouchScale
+                scaleY = animTouchScale
+                translationY = animTouchTranslateY
+                rotationY = baseRotationY + (backgroundOffset.x / 24f) * 9f + animTouchTiltY
+                rotationX = 2f - (backgroundOffset.y / 14f) * 6f + animTouchTiltX
                 cameraDistance = 12f * density
-                shadowElevation = 22f
+                shadowElevation = if (touchPressed) 34f else 22f
             }
             .clickable { onClick() }
             .drawBehind {
@@ -2194,17 +2257,62 @@ fun MalwareScannerCard(
         ),
         label = "sweep_progress"
     )
+    var touchTiltX by remember { mutableFloatStateOf(0f) }
+    var touchTiltY by remember { mutableFloatStateOf(0f) }
+    var touchPressed by remember { mutableStateOf(false) }
+    val animTouchTiltX by animateFloatAsState(
+        targetValue = touchTiltX,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "scanner_touch_tilt_x"
+    )
+    val animTouchTiltY by animateFloatAsState(
+        targetValue = touchTiltY,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "scanner_touch_tilt_y"
+    )
+    val animTouchScale by animateFloatAsState(
+        targetValue = if (touchPressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "scanner_touch_scale"
+    )
+    val animTouchTranslateY by animateFloatAsState(
+        targetValue = if (touchPressed) 8f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "scanner_touch_translate_y"
+    )
 
     val silverColor = Color.White
 
     Card(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        val active = event.changes.firstOrNull { it.pressed }
+                        if (active != null && size.width > 0 && size.height > 0) {
+                            touchPressed = true
+                            val normX = ((active.position.x / size.width) - 0.5f) * 2f
+                            val normY = ((active.position.y / size.height) - 0.5f) * 2f
+                            touchTiltY = (normX * 18f).coerceIn(-18f, 18f)
+                            touchTiltX = (-normY * 15f).coerceIn(-15f, 15f)
+                        } else {
+                            touchPressed = false
+                            touchTiltX = 0f
+                            touchTiltY = 0f
+                        }
+                    }
+                }
+            }
             .graphicsLayer {
-                rotationY = baseRotationY + (backgroundOffset.x / 24f) * 9f
-                rotationX = 2f - (backgroundOffset.y / 14f) * 6f
+                scaleX = animTouchScale
+                scaleY = animTouchScale
+                translationY = animTouchTranslateY
+                rotationY = baseRotationY + (backgroundOffset.x / 24f) * 9f + animTouchTiltY
+                rotationX = 2f - (backgroundOffset.y / 14f) * 6f + animTouchTiltX
                 cameraDistance = 12f * density
-                shadowElevation = 22f
+                shadowElevation = if (touchPressed) 34f else 22f
             }
             .clickable { onClick() }
             .drawBehind {

@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,7 +70,7 @@ import com.royalshield.app.ui.theme.SafeGreen
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 
-class QrScannerActivity : ComponentActivity() {
+class QrScannerActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -421,13 +420,13 @@ fun ScanResultDialog(
             Icon(
                 imageVector = when (result.safety) {
                     UrlSafety.SAFE -> Icons.Default.CheckCircle
-                    UrlSafety.SUSPICIOUS -> Icons.Default.Warning
+                    UrlSafety.SUSPICIOUS, UrlSafety.UNVERIFIED -> Icons.Default.Warning
                     UrlSafety.MALICIOUS -> Icons.Default.Error
                 },
                 contentDescription = null,
                 tint = when (result.safety) {
                     UrlSafety.SAFE -> SafeGreen
-                    UrlSafety.SUSPICIOUS -> RoyalGold
+                    UrlSafety.SUSPICIOUS, UrlSafety.UNVERIFIED -> RoyalGold
                     UrlSafety.MALICIOUS -> NeonRed
                 },
                 modifier = Modifier.size(48.dp)
@@ -436,14 +435,15 @@ fun ScanResultDialog(
         title = {
             Text(
                 text = when (result.safety) {
-                    UrlSafety.SAFE -> "SECURE LINK"
+                    UrlSafety.SAFE -> "NO DETECTIONS"
+                    UrlSafety.UNVERIFIED -> "UNVERIFIED LINK"
                     UrlSafety.SUSPICIOUS -> "SUSPICIOUS LINK"
                     UrlSafety.MALICIOUS -> "MALICIOUS ALERT"
                 },
                 style = typography.headlineSmall,
                 color = when (result.safety) {
                     UrlSafety.SAFE -> SafeGreen
-                    UrlSafety.SUSPICIOUS -> RoyalGold
+                    UrlSafety.SUSPICIOUS, UrlSafety.UNVERIFIED -> RoyalGold
                     UrlSafety.MALICIOUS -> NeonRed
                 }
             )

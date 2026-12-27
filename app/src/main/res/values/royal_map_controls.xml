@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="royal_map_search_address">Search address</string>
+    <string name="royal_map_layers">Layers</string>
+    <string name="royal_map_style">Map style</string>
+    <string name="royal_map_dark">Royal Dark</string>
+    <string name="royal_map_street">Street</string>
+    <string name="royal_map_terrain">Terrain</string>
+    <string name="royal_map_satellite">Satellite</string>
+    <string name="royal_map_hybrid">Satellite with labels</string>
+    <string name="royal_map_safe">Family safe zones</string>
+    <string name="royal_map_family_risk">Family risk zones</string>
+    <string name="royal_map_forecast_low">Forecast · low risk</string>
+    <string name="royal_map_forecast_caution">Forecast · caution</string>
+    <string name="royal_map_forecast_high">Forecast · high risk</string>
+    <string name="royal_map_hotspots">Forecast hotspots</string>
+    <string name="royal_map_zone_layers">Zone layers</string>
+    <string name="royal_map_visibility_only">These settings only change what you see on the map.</string>
+    <string name="royal_map_hidden_zones">Hidden zones</string>
+    <string name="royal_map_show_zone">Show</string>
+    <string name="royal_map_hide_zone">Hide on map</string>
+    <string name="royal_map_address_hint">Street, number and city</string>
+    <string name="royal_map_search">Search</string>
+    <string name="royal_map_no_address">No matches. Try including the city or ZIP code.</string>
+    <string name="royal_map_geocoder_unavailable">Address search is unavailable right now. Try again later.</string>
+    <string name="royal_map_clear_destination">Remove destination pin</string>
+    <string name="royal_map_open_directions">Open directions in Google Maps</string>
+    <string name="royal_map_grayscale">Grayscale</string>
+</resources>

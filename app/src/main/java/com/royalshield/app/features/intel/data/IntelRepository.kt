@@ -25,13 +25,20 @@ class IntelRepository {
     fun getMonitors(): Flow<List<Monitor>> = callbackFlow {
         val collection = getIntelCollection()?.document("data")?.collection("monitors")
             ?.orderBy("createdAt", Query.Direction.DESCENDING)
-            
-        val listener = collection?.addSnapshotListener { snapshot, error ->
-            if (error != null) return@addSnapshotListener
+        if (collection == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val listener = collection.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                trySend(emptyList())
+                return@addSnapshotListener
+            }
             val list = snapshot?.toObjects(Monitor::class.java) ?: emptyList()
             trySend(list)
         }
-        awaitClose { listener?.remove() }
+        awaitClose { listener.remove() }
     }
 
     suspend fun addMonitor(monitor: Monitor) {
@@ -43,13 +50,20 @@ class IntelRepository {
     fun getIocs(): Flow<List<IOC>> = callbackFlow {
         val collection = getIntelCollection()?.document("data")?.collection("iocs")
             ?.orderBy("createdAt", Query.Direction.DESCENDING)
-            
-        val listener = collection?.addSnapshotListener { snapshot, error ->
-            if (error != null) return@addSnapshotListener
+        if (collection == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val listener = collection.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                trySend(emptyList())
+                return@addSnapshotListener
+            }
             val list = snapshot?.toObjects(IOC::class.java) ?: emptyList()
             trySend(list)
         }
-        awaitClose { listener?.remove() }
+        awaitClose { listener.remove() }
     }
 
     suspend fun addIoc(ioc: IOC) {
@@ -61,13 +75,20 @@ class IntelRepository {
     fun getAlerts(): Flow<List<IntelAlert>> = callbackFlow {
         val collection = getIntelCollection()?.document("data")?.collection("alerts")
             ?.orderBy("createdAt", Query.Direction.DESCENDING)
-            
-        val listener = collection?.addSnapshotListener { snapshot, error ->
-            if (error != null) return@addSnapshotListener
+        if (collection == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val listener = collection.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                trySend(emptyList())
+                return@addSnapshotListener
+            }
             val list = snapshot?.toObjects(IntelAlert::class.java) ?: emptyList()
             trySend(list)
         }
-        awaitClose { listener?.remove() }
+        awaitClose { listener.remove() }
     }
 
     suspend fun createAlert(alert: IntelAlert) {
@@ -92,12 +113,20 @@ class SettingsRepository {
 
     fun getAppSettings(): Flow<AppSettings> = callbackFlow {
         val doc = getSettingsDoc()
-        val listener = doc?.addSnapshotListener { snapshot, error ->
-            if (error != null) return@addSnapshotListener
+        if (doc == null) {
+            trySend(AppSettings())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val listener = doc.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                trySend(AppSettings())
+                return@addSnapshotListener
+            }
             val settings = snapshot?.toObject(AppSettings::class.java) ?: AppSettings()
             trySend(settings)
         }
-        awaitClose { listener?.remove() }
+        awaitClose { listener.remove() }
     }
 
     suspend fun updateComplianceMode(enabled: Boolean) {

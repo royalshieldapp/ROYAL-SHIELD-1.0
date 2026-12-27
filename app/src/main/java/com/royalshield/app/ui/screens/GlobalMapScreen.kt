@@ -824,23 +824,21 @@ fun GlobalMapScreen(onBack: () -> Unit = {}) {
                                     Text("ALERT AT: ${reminderThreshold.toInt()/1000}KM", color = RoyalGold, fontSize = 10.sp)
                                 }
 
-                                // External Map Button
+                                // In-App Route Recenter / Start Button (never leaves app to external Google Maps)
                                 IconButton(
                                     onClick = {
                                         navigationDestination?.let { dest ->
-                                            val gmmIntentUri = Uri.parse("google.navigation:q=${dest.latitude},${dest.longitude}")
-                                            val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
-                                            mapIntent.setPackage("com.google.android.apps.maps")
-                                            if (mapIntent.resolveActivity(context.packageManager) != null) {
-                                                context.startActivity(mapIntent)
-                                            } else {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, gmmIntentUri)) // Fallback (browser)
+                                            riskViewModel.startNavigation()
+                                            scope.launch {
+                                                cameraPositionState.animate(
+                                                    CameraUpdateFactory.newLatLngZoom(dest, 16f)
+                                                )
                                             }
                                         }
                                     },
                                     modifier = Modifier.background(RoyalGold, CircleShape).size(40.dp)
                                 ) {
-                                    Icon(Icons.Default.Directions, "Google Maps", tint = Color.Black)
+                                    Icon(Icons.Default.Directions, "In-App Route", tint = Color.Black)
                                 }
                             }
 

@@ -38,7 +38,6 @@ import kotlinx.coroutines.launch
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.BorderStroke
 import com.royalshield.app.R
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
@@ -60,7 +59,6 @@ fun PhishingDetectorScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val vtRepository = remember { VirusTotalRepository() }
     val phishingService = remember { PhishingDetectionService() }
-    var showApiKeyWarning by remember { mutableStateOf(false) }
 
     RoyalGradientBackground {
         Column(
@@ -166,10 +164,11 @@ fun PhishingDetectorScreen(onBack: () -> Unit) {
                                 if (urls.isNotEmpty()) {
                                     val urlStr = urls.first()
                                     val vtResult = vtRepository.checkUrl(urlStr)
-                                    if (vtResult.verdict == "unknown" && vtResult.reason.contains("API Key")) {
-                                        showApiKeyWarning = true
-                                    } else if (vtResult.verdict != "unknown") {
-                                        combinedReasons.add("RESULTADO VIRUSTOTAL: ${vtResult.reason}")
+                                    if (vtResult.verdict == "unknown") {
+                                        combinedReasons.add("Local analysis only. Online reputation has not been verified.")
+                                        result = PhishingResult(finalScore, combinedReasons.toList())
+                                    } else {
+                                        combinedReasons.add("Link analysis: ${vtResult.reason}")
                                         finalScore = maxOf(finalScore, vtResult.score)
                                         result = PhishingResult(finalScore, combinedReasons.toList())
                                     }
@@ -217,23 +216,6 @@ fun PhishingDetectorScreen(onBack: () -> Unit) {
                 PhishingResultCard(r)
             }
 
-            if (showApiKeyWarning) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = NeonRed.copy(alpha = 0.1f)),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, NeonRed.copy(alpha = 0.5f))
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("API Key Faltante", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text(
-                            "For deep URL analysis with VirusTotal, configure your API key in Settings.",
-                            color = Color.LightGray,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            }
         }
     }
 }

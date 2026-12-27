@@ -239,6 +239,48 @@ fun SubscriptionScreen(
                         textAlign = TextAlign.Center
                     )
                 }
+            } else if (uiState is PaywallUiState.Loading || uiState is PaywallUiState.Purchasing) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = goldColor)
+                }
+            } else if (uiState is PaywallUiState.Error) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1212).copy(alpha = 0.95f))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = (uiState as PaywallUiState.Error).message,
+                            color = Color(0xFFFF8A80),
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(
+                            onClick = { viewModel.retryLoading() },
+                            colors = ButtonDefaults.buttonColors(containerColor = goldColor, contentColor = Color.Black)
+                        ) {
+                            Text("Retry Google Play", fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(
+                            onClick = {
+                                billingManager.restorePurchases { restored, _ ->
+                                    val msg = if (restored) "Purchases restored!" else "No previous purchases found."
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        ) {
+                            Text("Restore Purchases", color = goldColor)
+                        }
+                    }
+                }
             } else {
                 demoTiers.forEach { tier ->
                     SubscriptionTierCard(

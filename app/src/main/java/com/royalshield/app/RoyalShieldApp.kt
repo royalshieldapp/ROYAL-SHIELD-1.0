@@ -25,6 +25,7 @@ class RoyalShieldApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        AppLanguage.initialize(this)
 
         FirebaseApp.initializeApp(this)
         AppCheckProviderInstaller.install()

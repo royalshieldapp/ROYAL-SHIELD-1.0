@@ -1,4 +1,4 @@
-# Royal Shield Unified Backend v2.0.0
+# Royal Shield Backend 2.0 — FastAPI unificado
 
 🛡️ **Backend unificado para la app Royal Shield Android**
 

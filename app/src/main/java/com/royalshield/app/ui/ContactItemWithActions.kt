@@ -52,7 +52,7 @@ fun ContactItemWithActions(
                 shadowElevation = 4.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Send, contentDescription = "Enviar", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Send, contentDescription = "Send message", tint = Color.White, modifier = Modifier.size(18.dp))
                 }
             }
             
