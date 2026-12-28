@@ -281,6 +281,10 @@ object PreferencesManager {
         if (isInitialized()) securePrefs.edit().putString(KEY_PURCHASED_PACK, packId).apply()
     }
 
+    fun clearPurchasedPack() {
+        if (isInitialized()) securePrefs.edit().remove(KEY_PURCHASED_PACK).apply()
+    }
+
     fun getPurchasedPack(): String? {
         if (EntitlementStore.DEV_SUPERPOWERS) return "lifetime_ultimate"
         return if (isInitialized()) securePrefs.getString(KEY_PURCHASED_PACK, null) else null

@@ -11,15 +11,25 @@ import com.royalshield.app.billing.BillingVerifier
 import com.royalshield.app.billing.RenderBillingVerifier
 import com.google.firebase.auth.FirebaseAuth
 import com.royalshield.app.subscription.EntitlementStore
+import com.royalshield.app.subscription.SubscriptionTier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Manager for Google Play Billing
- * Handles the $0.99 paywall for Security Screen
+ * Manager for Google Play Billing.
+ *
+ * Products are one-time purchases (INAPP): lifetime_starter, lifetime_gold,
+ * lifetime_ultimate. There are no subscriptions in this catalog, and the
+ * backend verifier only knows how to verify one-time purchases.
  */
 class BillingManager(
     private val context: Context,
@@ -27,6 +37,10 @@ class BillingManager(
 ) : PurchasesUpdatedListener {
 
     private var billingClient: BillingClient? = null
+
+    // Bounded verification retries run here; the job is never cancelled on
+    // release() because a retry finishing late is harmless and desirable.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private val _billingConnectionReady = MutableStateFlow(false)
     val billingConnectionReady: StateFlow<Boolean> = _billingConnectionReady.asStateFlow()
@@ -49,19 +63,29 @@ class BillingManager(
 
         // Product IDs (must match Google Play Console)
         const val PRODUCT_SECURITY_ACCESS = "security_access_099"
-        const val PRODUCT_STARTER = "lifetime_starter" // Unified ID
-        const val PRODUCT_GOLD = "lifetime_gold"       // Unified ID
-        const val PRODUCT_ULTIMATE = "lifetime_ultimate" // Unified ID
+        const val PRODUCT_STARTER = "lifetime_starter"
+        const val PRODUCT_GOLD = "lifetime_gold"
+        const val PRODUCT_ULTIMATE = "lifetime_ultimate"
 
+        // Verification retries on temporary failures (network, backend waking
+        // up or not deployed yet). Bounded: 3 retries after the first attempt.
+        private val VERIFY_RETRY_DELAYS_MS = longArrayOf(2_000L, 8_000L, 20_000L)
     }
 
     sealed class PurchaseState {
         object Idle : PurchaseState()
         object Loading : PurchaseState()
+
+        /** Payment is deferred (e.g. cash payment); not an error. Premium
+         *  activates when Play reports the purchase as PURCHASED. */
+        data class Pending(val productId: String?) : PurchaseState()
         data class Success(val productId: String) : PurchaseState()
         data class Error(val message: String) : PurchaseState()
         object Cancelled : PurchaseState()
     }
+
+    /** Outcome of processing one purchase, for restore/reconcile accounting. */
+    private enum class PurchaseOutcome { GRANTED, PENDING, REJECTED, TEMPORARY_FAILURE }
 
     /**
      * Initializes the billing client
@@ -69,7 +93,11 @@ class BillingManager(
     fun initialize(onReady: () -> Unit = {}) {
         billingClient = BillingClient.newBuilder(context)
             .setListener(this)
-            .enablePendingPurchases()
+            .enablePendingPurchases(
+                PendingPurchasesParams.newBuilder()
+                    .enableOneTimeProducts()
+                    .build()
+            )
             .build()
 
         billingClient?.startConnection(object : BillingClientStateListener {
@@ -89,14 +117,14 @@ class BillingManager(
             override fun onBillingServiceDisconnected() {
                 _billingConnectionReady.value = false
                 Log.w(TAG, "Billing service disconnected")
-                // Retry connection
             }
         })
     }
 
     /**
-     * Checks if the user has premium access (purchase or Duo Shield)
-     * DEV MODE: Always returns true for full access
+     * Checks if the user has premium access.
+     * In debug builds DEV_SUPERPOWERS unlocks everything; release builds rely
+     * on a verified purchase only.
      */
     suspend fun checkPremiumAccess(): Boolean {
         if (EntitlementStore.DEV_SUPERPOWERS) return true
@@ -104,7 +132,7 @@ class BillingManager(
     }
 
     /**
-     * Queries available products
+     * Queries available one-time products
      */
     suspend fun queryProducts(): List<com.royalshield.app.models.ProductInfo> {
         return try {
@@ -118,57 +146,32 @@ class BillingManager(
                 return emptyList()
             }
 
-            val inAppList = listOf(
+            val productList = listOf(PRODUCT_STARTER, PRODUCT_GOLD, PRODUCT_ULTIMATE).map { productId ->
                 QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_STARTER)
-                    .setProductType(BillingClient.ProductType.INAPP)
-                    .build(),
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_GOLD)
-                    .setProductType(BillingClient.ProductType.INAPP)
-                    .build(),
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_ULTIMATE)
+                    .setProductId(productId)
                     .setProductType(BillingClient.ProductType.INAPP)
                     .build()
-            )
+            }
 
-            val subsList = listOf(
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_STARTER)
-                    .setProductType(BillingClient.ProductType.SUBS)
-                    .build(),
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_GOLD)
-                    .setProductType(BillingClient.ProductType.SUBS)
-                    .build(),
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_ULTIMATE)
-                    .setProductType(BillingClient.ProductType.SUBS)
-                    .build()
-            )
-
-            val inAppParams = QueryProductDetailsParams.newBuilder()
-                .setProductList(inAppList)
+            val params = QueryProductDetailsParams.newBuilder()
+                .setProductList(productList)
                 .build()
-            val inAppResult = billingClient?.queryProductDetails(inAppParams)
-            val inAppDetails = if (inAppResult?.billingResult?.responseCode == BillingClient.BillingResponseCode.OK) {
-                inAppResult.productDetailsList ?: emptyList()
-            } else emptyList()
+            val result = billingClient?.queryProductDetails(params)
+            val details = if (result?.billingResult?.responseCode == BillingClient.BillingResponseCode.OK) {
+                result.productDetailsList ?: emptyList()
+            } else {
+                Log.e(
+                    TAG,
+                    "queryProductDetails failed: ${result?.billingResult?.responseCode} " +
+                        "${result?.billingResult?.debugMessage}"
+                )
+                emptyList()
+            }
 
-            val subsParams = QueryProductDetailsParams.newBuilder()
-                .setProductList(subsList)
-                .build()
-            val subsResult = billingClient?.queryProductDetails(subsParams)
-            val subsDetails = if (subsResult?.billingResult?.responseCode == BillingClient.BillingResponseCode.OK) {
-                subsResult.productDetailsList ?: emptyList()
-            } else emptyList()
-
-            val allDetails = (inAppDetails + subsDetails).distinctBy { it.productId }
-
-            allDetails.map { detail ->
-                val price = detail.oneTimePurchaseOfferDetails?.formattedPrice
-                    ?: detail.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()?.formattedPrice
+            details.map { detail ->
+                val price = detail.oneTimePurchaseOfferDetailsList
+                    ?.firstOrNull()?.formattedPrice
+                    ?: detail.oneTimePurchaseOfferDetails?.formattedPrice
                     ?: "N/A"
                 com.royalshield.app.models.ProductInfo(
                     id = detail.productId,
@@ -185,7 +188,7 @@ class BillingManager(
     }
 
     /**
-     * Launches the purchase flow
+     * Launches the purchase flow for a one-time product
      */
     fun launchPurchaseFlow(activity: Activity, productInfo: com.royalshield.app.models.ProductInfo) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid
@@ -201,24 +204,22 @@ class BillingManager(
 
         _purchaseState.value = PurchaseState.Loading
 
-        val offerToken = productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken
         val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(productDetails)
-            .apply {
-                if (offerToken != null) {
-                    setOfferToken(offerToken)
-                }
-            }
             .build()
 
-        val productDetailsParamsList = listOf(productDetailsParams)
-
         val billingFlowParams = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(productDetailsParamsList)
+            .setProductDetailsParamsList(listOf(productDetailsParams))
             .setObfuscatedAccountId(BillingVerificationDecision.obfuscatedAccountId(uid))
             .build()
 
-        billingClient?.launchBillingFlow(activity, billingFlowParams)
+        val result = billingClient?.launchBillingFlow(activity, billingFlowParams)
+        if (result != null && result.responseCode != BillingClient.BillingResponseCode.OK) {
+            _purchaseState.value = PurchaseState.Error(
+                result.debugMessage ?: "Could not start the purchase"
+            )
+            Log.e(TAG, "launchBillingFlow failed: ${result.responseCode} ${result.debugMessage}")
+        }
     }
 
     /**
@@ -248,55 +249,135 @@ class BillingManager(
     }
 
     /**
-     * Processes a purchase
+     * Processes one purchase. [onSettled] fires exactly once with the outcome,
+     * after server verification (and any bounded retries) has finished.
+     *
+     * A temporary verification failure never revokes premium that was already
+     * granted. A definitive rejection only revokes when
+     * [revokeOnDefinitiveReject] is true (single-purchase flow); batch flows
+     * (restore / startup reconcile) decide once all purchases have settled.
      */
-    private fun handlePurchase(purchase: Purchase) {
-        if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) {
-            _purchaseState.value = PurchaseState.Error("Purchase is pending")
-            return
+    private fun handlePurchase(
+        purchase: Purchase,
+        revokeOnDefinitiveReject: Boolean = true,
+        onSettled: (PurchaseOutcome) -> Unit = {},
+    ) {
+        when (purchase.purchaseState) {
+            Purchase.PurchaseState.PENDING -> {
+                _purchaseState.value = PurchaseState.Pending(purchase.products.firstOrNull())
+                Log.d(TAG, "Purchase pending: ${purchase.products}")
+                onSettled(PurchaseOutcome.PENDING)
+                return
+            }
+            Purchase.PurchaseState.PURCHASED -> Unit
+            else -> {
+                _purchaseState.value = PurchaseState.Error("Purchase state unknown")
+                onSettled(PurchaseOutcome.REJECTED)
+                return
+            }
         }
 
-        billingVerifier.verify(purchase) { result ->
+        verifyWithRetry(purchase, attempt = 0) { result ->
             when (result) {
                 is BillingVerificationResult.Rejected -> {
-                    _hasPremiumAccess.value = false
-                    _currentProduct.value = null
+                    if (revokeOnDefinitiveReject) {
+                        clearPremium()
+                    }
                     _purchaseState.value = PurchaseState.Error(result.message)
+                    onSettled(PurchaseOutcome.REJECTED)
+                }
+                is BillingVerificationResult.TemporarilyUnavailable -> {
+                    // Keep whatever premium state we already have; the
+                    // purchase will be re-verified on next launch/restore.
+                    Log.w(TAG, "Verification temporarily unavailable: ${result.message}")
+                    _purchaseState.value = PurchaseState.Error(
+                        "Purchase received. We could not verify it yet; " +
+                            "premium will activate once verification succeeds."
+                    )
+                    onSettled(PurchaseOutcome.TEMPORARY_FAILURE)
                 }
                 is BillingVerificationResult.Verified -> {
                     val productId = purchase.products.singleOrNull()
                     if (productId == null) {
                         _purchaseState.value = PurchaseState.Error("Invalid product")
-                        return@verify
+                        onSettled(PurchaseOutcome.REJECTED)
+                        return@verifyWithRetry
                     }
                     if (!purchase.isAcknowledged && !result.acknowledged) {
                         acknowledgePurchase(purchase) { acknowledged ->
-                            if (acknowledged) grantVerifiedPurchase(productId)
-                            else _purchaseState.value = PurchaseState.Error("Purchase verified but acknowledgement failed")
+                            if (acknowledged) {
+                                grantVerifiedPurchase(productId, result.tier)
+                                onSettled(PurchaseOutcome.GRANTED)
+                            } else {
+                                // Verified but not acknowledged: do not grant
+                                // yet (Google auto-refunds unacknowledged
+                                // purchases); a later launch/restore retries.
+                                _purchaseState.value = PurchaseState.Error(
+                                    "Purchase verified but acknowledgement failed"
+                                )
+                                onSettled(PurchaseOutcome.TEMPORARY_FAILURE)
+                            }
                         }
                     } else {
-                        grantVerifiedPurchase(productId)
+                        grantVerifiedPurchase(productId, result.tier)
+                        onSettled(PurchaseOutcome.GRANTED)
                     }
                 }
             }
         }
     }
 
-    private fun grantVerifiedPurchase(productId: String) {
+    private fun verifyWithRetry(
+        purchase: Purchase,
+        attempt: Int,
+        callback: (BillingVerificationResult) -> Unit,
+    ) {
+        billingVerifier.verify(purchase) { result ->
+            if (result is BillingVerificationResult.TemporarilyUnavailable &&
+                attempt < VERIFY_RETRY_DELAYS_MS.size
+            ) {
+                val delayMs = VERIFY_RETRY_DELAYS_MS[attempt]
+                Log.w(
+                    TAG,
+                    "Verification attempt ${attempt + 1} temporarily unavailable; " +
+                        "retrying in ${delayMs}ms"
+                )
+                scope.launch {
+                    delay(delayMs)
+                    verifyWithRetry(purchase, attempt + 1, callback)
+                }
+            } else {
+                callback(result)
+            }
+        }
+    }
+
+    private fun grantVerifiedPurchase(productId: String, tier: SubscriptionTier) {
         _currentProduct.value = productId
         _hasPremiumAccess.value = true
         PreferencesManager.savePurchasedPack(productId)
+        EntitlementStore(context).updateVerifiedTier(tier)
         _purchaseState.value = PurchaseState.Success(productId)
     }
 
+    private fun clearPremium() {
+        if (EntitlementStore.DEV_SUPERPOWERS) return
+        _hasPremiumAccess.value = false
+        _currentProduct.value = null
+        PreferencesManager.clearPurchasedPack()
+        EntitlementStore(context).resetTier()
+    }
+
     /**
-     * Explicitly restores purchases and notifies callback of the result.
+     * Explicitly restores purchases. [onComplete] fires only after every
+     * purchase found has finished server verification (including retries),
+     * so a "restored" answer always reflects a verified entitlement.
      */
     fun restorePurchases(onComplete: (Boolean, String?) -> Unit = { _, _ -> }) {
         val client = billingClient
         if (client == null || !_billingConnectionReady.value) {
             val localPack = PreferencesManager.getPurchasedPack()
-            onComplete(localPack != null, localPack)
+            onComplete(_hasPremiumAccess.value, _currentProduct.value ?: localPack)
             return
         }
 
@@ -304,21 +385,67 @@ class BillingManager(
             QueryPurchasesParams.newBuilder()
                 .setProductType(BillingClient.ProductType.INAPP)
                 .build()
-        ) { _, inAppPurchases ->
-            val activeInApp = inAppPurchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-            activeInApp.forEach(::handlePurchase)
+        ) { billingResult, purchases ->
+            if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
+                Log.e(TAG, "Restore query failed: ${billingResult.debugMessage}")
+                onComplete(_hasPremiumAccess.value, _currentProduct.value)
+                return@queryPurchasesAsync
+            }
+            reconcilePurchases(purchases) {
+                onComplete(_hasPremiumAccess.value, _currentProduct.value)
+            }
+        }
+    }
 
-            client.queryPurchasesAsync(
-                QueryPurchasesParams.newBuilder()
-                    .setProductType(BillingClient.ProductType.SUBS)
-                    .build()
-            ) { _, subsPurchases ->
-                val activeSubs = subsPurchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-                activeSubs.forEach(::handlePurchase)
+    /**
+     * Queries existing purchases on startup and reconciles premium state
+     * without flicker: premium is only cleared once Play confirms there are
+     * no purchases, or every purchase found was definitively rejected.
+     */
+    private fun queryPurchases() {
+        billingClient?.queryPurchasesAsync(
+            QueryPurchasesParams.newBuilder()
+                .setProductType(BillingClient.ProductType.INAPP)
+                .build()
+        ) { billingResult, purchases ->
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                Log.d(TAG, "Existing INAPP purchases: ${purchases.size}")
+                reconcilePurchases(purchases) {}
+            } else {
+                Log.e(TAG, "queryPurchases failed: ${billingResult.debugMessage}")
+            }
+        }
+    }
 
-                val hasActive = activeInApp.isNotEmpty() || activeSubs.isNotEmpty() || _hasPremiumAccess.value
-                val currentPack = _currentProduct.value ?: PreferencesManager.getPurchasedPack()
-                onComplete(hasActive, currentPack)
+    private fun reconcilePurchases(purchases: List<Purchase>, onDone: () -> Unit) {
+        val relevant = purchases.filter {
+            it.purchaseState == Purchase.PurchaseState.PURCHASED ||
+                it.purchaseState == Purchase.PurchaseState.PENDING
+        }
+        if (relevant.isEmpty()) {
+            clearPremium()
+            onDone()
+            return
+        }
+
+        val remaining = AtomicInteger(relevant.size)
+        val outcomes = mutableListOf<PurchaseOutcome>()
+        relevant.forEach { purchase ->
+            handlePurchase(purchase, revokeOnDefinitiveReject = false) { outcome ->
+                val finished = synchronized(outcomes) {
+                    outcomes.add(outcome)
+                    remaining.decrementAndGet() == 0
+                }
+                if (finished) {
+                    val snapshot = synchronized(outcomes) { outcomes.toList() }
+                    // Only clear premium when every purchase was definitively
+                    // rejected. Pending or temporarily unverifiable purchases
+                    // keep the previous state.
+                    if (snapshot.all { it == PurchaseOutcome.REJECTED }) {
+                        clearPremium()
+                    }
+                    onDone()
+                }
             }
         }
     }
@@ -331,44 +458,16 @@ class BillingManager(
             .setPurchaseToken(purchase.purchaseToken)
             .build()
 
-        billingClient?.acknowledgePurchase(acknowledgePurchaseParams) { billingResult ->
+        val client = billingClient
+        if (client == null) {
+            onResult(false)
+            return
+        }
+        client.acknowledgePurchase(acknowledgePurchaseParams) { billingResult ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 Log.d(TAG, "Purchase acknowledged successfully")
             }
             onResult(billingResult.responseCode == BillingClient.BillingResponseCode.OK)
-        }
-    }
-
-    /**
-     * Queries existing user purchases
-     */
-    private fun queryPurchases() {
-        billingClient?.queryPurchasesAsync(
-            QueryPurchasesParams.newBuilder()
-                .setProductType(BillingClient.ProductType.INAPP)
-                .build()
-        ) { billingResult, purchases ->
-            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                if (!EntitlementStore.DEV_SUPERPOWERS) {
-                    _hasPremiumAccess.value = false
-                    _currentProduct.value = null
-                }
-                purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-                    .forEach(::handlePurchase)
-                Log.d(TAG, "Existing INAPP purchases: ${purchases.size}")
-            }
-        }
-        // Also query subscriptions so entitlement is restored correctly on launch
-        billingClient?.queryPurchasesAsync(
-            QueryPurchasesParams.newBuilder()
-                .setProductType(BillingClient.ProductType.SUBS)
-                .build()
-        ) { billingResult, purchases ->
-            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-                    .forEach(::handlePurchase)
-                Log.d(TAG, "Existing SUBS purchases: ${purchases.size}")
-            }
         }
     }
 
