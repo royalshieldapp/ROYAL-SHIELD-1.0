@@ -45,8 +45,6 @@ import com.royalshield.app.ui.viewmodels.PaywallViewModel
 import com.royalshield.app.ui.theme.Royal_shieldTheme
 import com.android.billingclient.api.ProductDetails
 import com.royalshield.app.R
-import com.royalshield.app.billing.BillingRepository
-import com.royalshield.app.subscription.SubscriptionManager
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.Icons
 import com.royalshield.app.ui.components.RoyalEliteBadge

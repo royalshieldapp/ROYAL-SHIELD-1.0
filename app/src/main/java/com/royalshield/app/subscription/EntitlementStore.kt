@@ -2,6 +2,7 @@ package com.royalshield.app.subscription
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.royalshield.app.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,9 +44,11 @@ class EntitlementStore(context: Context) {
         private const val KEY_SERVER_VERIFIED = "subscription_tier_server_verified_v1"
         
         /**
-         * Development override. Set true during testing so all premium
-         * features are immediately available without being blocked by paywalls.
+         * Development override: premium features are unlocked without paying
+         * ONLY in debug builds. Release builds must go through real Google
+         * Play Billing verification, so this is false there.
+         * (Not a const: BuildConfig.DEBUG is not a compile-time constant.)
          */
-        const val DEV_SUPERPOWERS = true
+        val DEV_SUPERPOWERS: Boolean = BuildConfig.DEBUG
     }
 }
