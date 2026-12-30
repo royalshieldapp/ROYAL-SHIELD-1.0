@@ -197,9 +197,29 @@ class BillingManager(
             .setObfuscatedAccountId(BillingVerificationDecision.obfuscatedAccountId(uid))
             .build()
 
-        val launched = billingClient?.launchBillingFlow(activity, billingFlowParams)
-        if (launched?.responseCode != BillingClient.BillingResponseCode.OK) {
-            _purchaseState.value = PurchaseState.Error(launched?.debugMessage ?: "Google Play unavailable")
+        // Until explicit Play subscription replacement is implemented, do not
+        // create a second monthly subscription for a customer with one already.
+        val client = billingClient
+        if (client == null) {
+            _purchaseState.value = PurchaseState.Error("Google Play unavailable")
+            return
+        }
+        client.queryPurchasesAsync(QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.SUBS).build()) { result, existing ->
+            if (result.responseCode != BillingClient.BillingResponseCode.OK ||
+                FirebaseAuth.getInstance().currentUser?.uid != uid) {
+                _purchaseState.value = PurchaseState.Error("Could not check current subscriptions. Try again.")
+                return@queryPurchasesAsync
+            }
+            if (existing.any { purchase -> purchase.products.any { it in MonthlyPlans.basePlans } &&
+                    purchase.purchaseState in listOf(Purchase.PurchaseState.PURCHASED, Purchase.PurchaseState.PENDING) }) {
+                _purchaseState.value = PurchaseState.Error("You already have an active or pending plan. Manage your subscription in Google Play or restore purchases.")
+                return@queryPurchasesAsync
+            }
+            val launched = client.launchBillingFlow(activity, billingFlowParams)
+            if (launched.responseCode != BillingClient.BillingResponseCode.OK) {
+                _purchaseState.value = PurchaseState.Error(launched.debugMessage ?: "Google Play unavailable")
+            }
         }
     }
 

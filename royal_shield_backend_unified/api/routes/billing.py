@@ -22,6 +22,16 @@ from services.geospatial.database.connection import Base, get_db
 router = APIRouter(prefix="/api/billing", tags=["Billing"])
 logger = logging.getLogger(__name__)
 
+
+class _PurchaseUrlFilter(logging.Filter):
+    """HTTPX INFO records contain request URLs; never log a purchase token."""
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        return not ("androidpublisher.googleapis.com" in message and "/purchases/" in message)
+
+
+logging.getLogger("httpx").addFilter(_PurchaseUrlFilter())
+
 PACKAGE_NAME = "com.royalshield.app"
 MONTHLY_PRODUCTS = {
     "1starterpack": {"tier": "STARTER", "level": 1, "base_plan": "starter-monthly"},

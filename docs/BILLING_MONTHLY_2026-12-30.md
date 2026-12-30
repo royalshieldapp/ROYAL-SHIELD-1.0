@@ -47,3 +47,9 @@ purchase, pending, acknowledged, restore after fresh installation and cancellati
 expiration. RTDN/refunds and production entitlement reconciliation are still release
 gates; no claim of production readiness. Test upgrade/downgrade and prevent unintended
 duplicate subscriptions before making plan changes available to existing subscribers.
+
+### Integration readiness recorded after the initial commit
+
+A read-only three-way merge simulation against master 735c385b3ecc7fa44fcf724bf692685e14d98c03 reported seven conflicts: app/build.gradle.kts; BillingRepository.kt (deleted on master), BillingVerification.kt, BillingManager.kt, PreferencesManager.kt, EntitlementStore.kt, SubscriptionManager.kt (deleted on master). Master also has an incompatible Billing 9.2.1/old INAPP catalog and debug premium override. Do not resolve by blindly taking either side. Merge only after the single-manager architecture is reconciled, release dependencies and full Android tests are checked. No actual merge was performed.
+
+Follow-up safeguards: require a successful query of current Play subscriptions before launching checkout; block a second active or pending plan until explicit replacement is implemented. Filter HTTPX purchase URLs from logs because those URLs include the private purchase token. The core source compiled again against Play Billing 8.0.0, and 8 targeted JUnit tests passed.
