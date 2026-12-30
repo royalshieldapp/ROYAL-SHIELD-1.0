@@ -103,7 +103,7 @@ fun SubscriptionScreen(
     val demoTiers = listOf(
         UiSubscriptionTier(
             title = "Starter Shield",
-            price = products?.starter?.price ?: "One-time price unavailable",
+            price = products?.starter?.price ?: "Monthly price unavailable",
             perks = listOf("Basic threat scan", "Safe Browsing", "1 Device"),
             accent = Color.White,
             badgeRes = R.drawable.starter_emblem_screen_subscripcion,
@@ -111,7 +111,7 @@ fun SubscriptionScreen(
         ),
         UiSubscriptionTier(
             title = "Gold Bundle",
-            price = products?.gold?.price ?: "One-time price unavailable",
+            price = products?.gold?.price ?: "Monthly price unavailable",
             perks = listOf("Priority Support", "Cloud Reports", "10 Devices + Admin Panel"),
             accent = goldColor,
             badgeRes = R.drawable.emblem_golden_screen_subscription,
@@ -119,7 +119,7 @@ fun SubscriptionScreen(
         ),
         UiSubscriptionTier(
             title = "Ultimate Shield",
-            price = products?.ultimate?.price ?: "One-time price unavailable",
+            price = products?.ultimate?.price ?: "Monthly price unavailable",
             perks = listOf("Dedicated Analyst", "API Access", "Unlimited Devices", "Forensic Audit"),
             accent = redColor,
             badgeRes = R.drawable.emblem_ultimate_red_screen_subscription,
@@ -232,7 +232,7 @@ fun SubscriptionScreen(
             if (isPremium) {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "Premium Features Active - ${purchasedPack ?: "Elite User"}", 
+                        text = "Premium Features Active - ${com.royalshield.app.billing.MonthlyPlans.tierFor(purchasedPack)?.name ?: "Verified Access"}",
                         color = goldColor, 
                         fontSize = 18.sp, 
                         fontWeight = FontWeight.Bold,
@@ -272,7 +272,7 @@ fun SubscriptionScreen(
                         TextButton(
                             onClick = {
                                 billingManager.restorePurchases { restored, _ ->
-                                    val msg = if (restored) "Purchases restored!" else "No previous purchases found."
+                                    val msg = if (restored) "Purchases restored!" else "No purchase could be verified. Retry if already subscribed."
                                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                 }
                             }
@@ -313,7 +313,7 @@ fun SubscriptionScreen(
         if (showLimitedOffer) {
             PromoDialog(
                 title = "Loyalty Promo",
-                description = "Upgrade to any lifetime plan today and get priority support.",
+                description = "Upgrade to any monthly plan today and get priority support.",
                 confirmLabel = "Got it",
                 onConfirm = { showLimitedOffer = false },
                 onDismiss = { showLimitedOffer = false }
@@ -386,11 +386,11 @@ fun SubscriptionTierCard(tier: UiSubscriptionTier, onSubscribe: () -> Unit) {
                                 listOf(tier.accent.copy(alpha = 0.9f), tier.accent.copy(alpha = 0.7f))
                             )
                         )
-                        .clickable { onSubscribe() },
+                        .clickable(enabled = tier.productDetails != null) { onSubscribe() },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "UNLOCK NOW",
+                        text = if (tier.productDetails != null) "SUBSCRIBE" else "UNAVAILABLE",
                         color = Color.Black,
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.ExtraBold,

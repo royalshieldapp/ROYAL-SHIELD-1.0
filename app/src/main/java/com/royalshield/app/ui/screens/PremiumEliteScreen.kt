@@ -167,7 +167,7 @@ fun LegacyPremiumEliteScreen(
                         // STARTER - WHITE THEME
                         PlanCard(
                             title = "STARTER",
-                            price = starter?.price ?: "$9.99",
+                            price = starter?.price ?: "Unavailable",
                             features = listOf("Basic Protection", "File Scanner", "Ad Blocker"),
                             iconRes = R.drawable.starter_emblem_screen_subscripcion,
                             isSelected = selectedProductId == BillingManager.PRODUCT_STARTER, 
@@ -180,7 +180,7 @@ fun LegacyPremiumEliteScreen(
                         // GOLD - GOLD THEME
                         PlanCard(
                             title = "GOLD BUNDLE",
-                            price = gold?.price ?: "$19.99",
+                            price = gold?.price ?: "Unavailable",
                             features = listOf("All Starter Features", "Smart Automation", "Gold App Theme", "Priority Support"),
                             iconRes = R.drawable.emblem_golden_screen_subscription,
                             isPopular = true,
@@ -194,8 +194,8 @@ fun LegacyPremiumEliteScreen(
                         // ULTIMATE - RED THEME
                         PlanCard(
                             title = "ULTIMATE PACK",
-                            price = ultimate?.price ?: "$39.49",
-                            features = listOf("Lifetime Everything", "AI Hub Unlimited", "Elite Badge", "Future Updates"),
+                            price = ultimate?.price ?: "Unavailable",
+                            features = listOf("All Gold Features", "AI Hub Unlimited", "Elite Badge", "Future Updates"),
                             iconRes = R.drawable.emblem_ultimate_red_screen_subscription,
                             isBestValue = true,
                             isSelected = selectedProductId == BillingManager.PRODUCT_ULTIMATE,
@@ -246,7 +246,9 @@ fun LegacyPremiumEliteScreen(
                     .padding(24.dp)
                     .padding(bottom = 16.dp)
             ) {
-                val isEnabled = selectedProductId != null
+                val isEnabled = (uiState as? PaywallUiState.ProductsReady)?.let { ready ->
+                    listOfNotNull(ready.starter, ready.gold, ready.ultimate).any { it.id == selectedProductId }
+                } == true
                 
                 Box(
                     modifier = Modifier
@@ -407,7 +409,7 @@ fun PlanCard(
             ) {
                 Column {
                     Text(title, color = titleColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Lifetime One-time", color = Color.Gray, fontSize = 10.sp)
+                    Text("Monthly subscription", color = Color.Gray, fontSize = 10.sp)
                 }
                 
                 // Animated Badges

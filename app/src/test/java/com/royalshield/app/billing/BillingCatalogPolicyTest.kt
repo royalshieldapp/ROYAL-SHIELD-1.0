@@ -30,13 +30,13 @@ class BillingCatalogPolicyTest {
     }
 
     @Test
-    fun catalog_is_ready_only_when_every_required_plan_is_returned_by_play() {
+    fun catalog_is_ready_when_every_required_plan_is_returned_by_play() {
         val result = BillingCatalogPolicy.evaluate(
             isBillingReady = true,
             returnedProductIds = setOf(
-                "lifetime_starter",
-                "lifetime_gold",
-                "lifetime_ultimate",
+                "1starterpack",
+                "gold_pack",
+                "ultimate_pack",
             ),
         )
 
@@ -44,15 +44,19 @@ class BillingCatalogPolicyTest {
     }
 
     @Test
-    fun partial_catalog_identifies_missing_play_products() {
+    fun partial_catalog_keeps_returned_products_available() {
         val result = BillingCatalogPolicy.evaluate(
             isBillingReady = true,
-            returnedProductIds = setOf("lifetime_starter"),
+            returnedProductIds = setOf("1starterpack"),
         )
 
-        assertTrue(result is BillingCatalogState.Unavailable)
-        val message = (result as BillingCatalogState.Unavailable).message
-        assertTrue(message.contains("lifetime_gold"))
-        assertTrue(message.contains("lifetime_ultimate"))
+        assertEquals(BillingCatalogState.Ready, result)
+    }
+
+    @Test
+    fun legacy_products_are_not_offered_in_monthly_catalog() {
+        assertTrue(BillingCatalogPolicy.evaluate(true, setOf("lifetime_gold")) is BillingCatalogState.Unavailable)
+        assertEquals("gold-monthly", MonthlyPlans.basePlans["gold_pack"])
+        assertEquals("3-ultimate-pack", MonthlyPlans.basePlans["ultimate_pack"])
     }
 }

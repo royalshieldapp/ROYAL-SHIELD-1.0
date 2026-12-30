@@ -14,7 +14,7 @@ data class PaywallPlanPresentation(
     val title: String,
     val description: String,
     val formattedPrice: String,
-    val purchaseLabel: String = "one-time purchase",
+    val purchaseLabel: String = "monthly subscription",
     val style: PaywallPlanStyle,
     val mostPopular: Boolean = false,
 )

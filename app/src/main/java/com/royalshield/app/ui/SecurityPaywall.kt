@@ -61,7 +61,7 @@ fun SecurityPaywallScreen(
     LaunchedEffect(Unit) {
         scope.launch {
             val products = billingManager.queryProducts()
-            productDetails = products?.firstOrNull()
+            productDetails = products.firstOrNull { it.id == BillingManager.PRODUCT_STARTER }
             isLoading = false
         }
     }
@@ -205,7 +205,7 @@ fun SecurityPaywallScreen(
                     CircularProgressIndicator(color = NeonGoldTheme.accent)
                 } else {
                     // Price display
-                    val priceText = productDetails?.price ?: "$0.99"
+                    val priceText = productDetails?.price ?: "Unavailable"
                     
                     Text(
                         text = priceText,
@@ -215,7 +215,7 @@ fun SecurityPaywallScreen(
                     )
                     
                     Text(
-                        text = "One-time purchase • Lifetime access",
+                        text = "Monthly subscription • auto-renews",
                         fontSize = 14.sp,
                         color = NeonGoldTheme.muted
                     )
@@ -229,7 +229,7 @@ fun SecurityPaywallScreen(
                             .height(64.dp)
                             .clip(RoundedCornerShape(32.dp))
                             .clickable(
-                                enabled = purchaseState !is BillingManager.PurchaseState.Loading
+                                enabled = productDetails != null && purchaseState !is BillingManager.PurchaseState.Loading
                             ) {
                                 activity?.let { act ->
                                     productDetails?.let { details ->

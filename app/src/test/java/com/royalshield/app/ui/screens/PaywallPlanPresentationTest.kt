@@ -28,7 +28,7 @@ class PaywallPlanPresentationTest {
 
         assertEquals(listOf("STARTER", "GOLDEN", "ULTIMATE"), plans.map { it.title })
         assertEquals(listOf("US$9.99", "US$19.99", "US$39.49"), plans.map { it.formattedPrice })
-        assertTrue(plans.all { it.purchaseLabel == "one-time purchase" })
+        assertTrue(plans.all { it.purchaseLabel == "monthly subscription" })
         assertEquals(listOf(false, true, false), plans.map { it.mostPopular })
     }
 

@@ -22,7 +22,7 @@ object FeatureManager {
     }
 
     private fun getCurrentPack(): String {
-        return PreferencesManager.getPurchasedPack() ?: "free"
+        return com.royalshield.app.billing.MonthlyPlans.canonicalId(PreferencesManager.getPurchasedPack()) ?: "free"
     }
 
     fun isFeatureEnabled(feature: Feature): Boolean {

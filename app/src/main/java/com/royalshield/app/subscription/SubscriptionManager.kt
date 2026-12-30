@@ -8,14 +8,10 @@ import kotlinx.coroutines.flow.StateFlow
 
 class SubscriptionManager(context: Context) {
 
-    private val entitlementStore = EntitlementStore(context)
-    
-    // Persist only tiers returned by the authenticated Render verification flow.
-    private val billingRepository = BillingRepository(context) { newTier ->
-        entitlementStore.updateVerifiedTier(newTier)
-    }
+    // The manager owns the account-bound, time-limited verified entitlement.
+    private val billingRepository = BillingRepository(context) { _ -> }
 
-    val currentTier: StateFlow<SubscriptionTier> = entitlementStore.tier
+    val currentTier: StateFlow<SubscriptionTier> = billingRepository.currentTier
     val productDetails: StateFlow<List<ProductDetails>> = billingRepository.productDetails
     val purchaseStatus: StateFlow<String?> = billingRepository.purchaseStatus
 

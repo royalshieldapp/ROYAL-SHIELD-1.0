@@ -63,8 +63,10 @@ class PaywallViewModel(
             }
         }
         
-        // Load current pack from prefs
-        _purchasedPack.value = PreferencesManager.getPurchasedPack()
+        // Follow reconciled access, including logout and expiry.
+        viewModelScope.launch {
+            billingManager.currentProduct.collect { _purchasedPack.value = it }
+        }
     }
     private fun loadData() {
         _uiState.value = PaywallUiState.Loading
@@ -88,7 +90,7 @@ class PaywallViewModel(
                              gold,
                              ultimate,
                          )
-                         _selectedProductId.value = BillingManager.PRODUCT_GOLD
+                         _selectedProductId.value = gold?.id ?: starter?.id ?: ultimate?.id
                      }
                      BillingCatalogState.WaitingForPlay -> {
                          _cachedProducts = null
@@ -139,8 +141,8 @@ class PaywallViewModel(
                     _purchasedPack.value = packId
                     _uiState.value = PaywallUiState.Success("Purchases Restored: ${packId ?: "Premium"}")
                 } else {
-                    _uiState.value = PaywallUiState.Error("No active purchases found")
-                    loadData() // Go back to show products
+                    _uiState.value = PaywallUiState.Error("No active purchase could be verified. Retry if you already subscribed.")
+                    _cachedProducts = null
                 }
             }
         }

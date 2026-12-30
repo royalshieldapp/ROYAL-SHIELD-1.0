@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import com.android.billingclient.api.*
+import com.royalshield.app.billing.MonthlyPlans
 import com.royalshield.app.billing.BillingVerificationResult
 import com.royalshield.app.billing.BillingVerificationDecision
 import com.royalshield.app.billing.BillingVerifier
@@ -16,10 +17,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Manager for Google Play Billing
- * Handles the $0.99 paywall for Security Screen
+ * Loads the three monthly subscription plans and restores verified legacy purchases.
  */
 class BillingManager(
     private val context: Context,
@@ -27,6 +33,13 @@ class BillingManager(
 ) : PurchasesUpdatedListener {
 
     private var billingClient: BillingClient? = null
+    private val scope = CoroutineScope(Dispatchers.Main)
+    private var expiryJob: Job? = null
+    private val authListener = FirebaseAuth.AuthStateListener {
+        refreshCachedAccess()
+        if (_billingConnectionReady.value && it.currentUser != null) restorePurchases()
+    }
+
 
     private val _billingConnectionReady = MutableStateFlow(false)
     val billingConnectionReady: StateFlow<Boolean> = _billingConnectionReady.asStateFlow()
@@ -40,7 +53,7 @@ class BillingManager(
     val hasPremiumAccess: StateFlow<Boolean> = _hasPremiumAccess.asStateFlow()
 
     private val _currentProduct = MutableStateFlow<String?>(
-        if (EntitlementStore.DEV_SUPERPOWERS) PRODUCT_ULTIMATE else PreferencesManager.getPurchasedPack()
+        if (EntitlementStore.DEV_SUPERPOWERS) PRODUCT_ULTIMATE else MonthlyPlans.canonicalId(PreferencesManager.getPurchasedPack())
     )
     val currentProduct: StateFlow<String?> = _currentProduct.asStateFlow()
 
@@ -49,9 +62,9 @@ class BillingManager(
 
         // Product IDs (must match Google Play Console)
         const val PRODUCT_SECURITY_ACCESS = "security_access_099"
-        const val PRODUCT_STARTER = "lifetime_starter" // Unified ID
-        const val PRODUCT_GOLD = "lifetime_gold"       // Unified ID
-        const val PRODUCT_ULTIMATE = "lifetime_ultimate" // Unified ID
+        const val PRODUCT_STARTER = MonthlyPlans.STARTER
+        const val PRODUCT_GOLD = MonthlyPlans.GOLD
+        const val PRODUCT_ULTIMATE = MonthlyPlans.ULTIMATE
 
     }
 
@@ -67,6 +80,8 @@ class BillingManager(
      * Initializes the billing client
      */
     fun initialize(onReady: () -> Unit = {}) {
+        if (billingClient != null) { if (_billingConnectionReady.value) onReady(); return }
+        FirebaseAuth.getInstance().addAuthStateListener(authListener)
         billingClient = BillingClient.newBuilder(context)
             .setListener(this)
             .enablePendingPurchases(
@@ -104,6 +119,7 @@ class BillingManager(
      */
     suspend fun checkPremiumAccess(): Boolean {
         if (EntitlementStore.DEV_SUPERPOWERS) return true
+        refreshCachedAccess()
         return _hasPremiumAccess.value
     }
 
@@ -125,65 +141,21 @@ class BillingManager(
                 return emptyList()
             }
 
-            val inAppList = listOf(
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_STARTER)
-                    .setProductType(BillingClient.ProductType.INAPP)
-                    .build(),
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_GOLD)
-                    .setProductType(BillingClient.ProductType.INAPP)
-                    .build(),
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_ULTIMATE)
-                    .setProductType(BillingClient.ProductType.INAPP)
-                    .build()
-            )
-
-            val subsList = listOf(
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_STARTER)
-                    .setProductType(BillingClient.ProductType.SUBS)
-                    .build(),
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_GOLD)
-                    .setProductType(BillingClient.ProductType.SUBS)
-                    .build(),
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_ULTIMATE)
-                    .setProductType(BillingClient.ProductType.SUBS)
-                    .build()
-            )
-
-            val inAppParams = QueryProductDetailsParams.newBuilder()
-                .setProductList(inAppList)
-                .build()
-            val inAppResult = billingClient?.queryProductDetails(inAppParams)
-            val inAppDetails = if (inAppResult?.billingResult?.responseCode == BillingClient.BillingResponseCode.OK) {
-                inAppResult.productDetailsList ?: emptyList()
-            } else emptyList()
-
-            val subsParams = QueryProductDetailsParams.newBuilder()
-                .setProductList(subsList)
-                .build()
-            val subsResult = billingClient?.queryProductDetails(subsParams)
-            val subsDetails = if (subsResult?.billingResult?.responseCode == BillingClient.BillingResponseCode.OK) {
-                subsResult.productDetailsList ?: emptyList()
-            } else emptyList()
-
-            val allDetails = (inAppDetails + subsDetails).distinctBy { it.productId }
-
-            allDetails.map { detail ->
-                val price = detail.oneTimePurchaseOfferDetails?.formattedPrice
-                    ?: detail.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice
-                    ?: detail.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()?.formattedPrice
-                    ?: "N/A"
+            val params = QueryProductDetailsParams.newBuilder()
+                .setProductList(MonthlyPlans.basePlans.keys.map { id ->
+                    QueryProductDetailsParams.Product.newBuilder()
+                        .setProductId(id).setProductType(BillingClient.ProductType.SUBS).build()
+                }).build()
+            val response = billingClient?.queryProductDetails(params)
+            if (response?.billingResult?.responseCode != BillingClient.BillingResponseCode.OK) {
+                Log.w(TAG, "Play subscription catalog unavailable: ${response?.billingResult?.responseCode}")
+                return emptyList()
+            }
+            response.productDetailsList.orEmpty().mapNotNull { detail ->
+                val price = MonthlyPlans.monthlyPrice(detail) ?: return@mapNotNull null
                 com.royalshield.app.models.ProductInfo(
-                    id = detail.productId,
-                    title = detail.name,
-                    description = detail.description,
-                    price = price,
-                    originalDetails = detail
+                    id = detail.productId, title = detail.name, description = detail.description,
+                    price = "$price / month", originalDetails = detail
                 )
             }
         } catch (e: Exception) {
@@ -207,17 +179,15 @@ class BillingManager(
             return
         }
 
+        val offer = MonthlyPlans.offer(productDetails)
+        if (offer == null || productInfo.id != productDetails.productId || !_billingConnectionReady.value) {
+            _purchaseState.value = PurchaseState.Error("Monthly plan unavailable. Refresh Google Play.")
+            return
+        }
         _purchaseState.value = PurchaseState.Loading
-
-        val offerToken = productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken
-            ?: productDetails.oneTimePurchaseOfferDetailsList?.firstOrNull()?.offerToken
         val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(productDetails)
-            .apply {
-                if (offerToken != null) {
-                    setOfferToken(offerToken)
-                }
-            }
+            .setOfferToken(offer.offerToken)
             .build()
 
         val productDetailsParamsList = listOf(productDetailsParams)
@@ -227,7 +197,10 @@ class BillingManager(
             .setObfuscatedAccountId(BillingVerificationDecision.obfuscatedAccountId(uid))
             .build()
 
-        billingClient?.launchBillingFlow(activity, billingFlowParams)
+        val launched = billingClient?.launchBillingFlow(activity, billingFlowParams)
+        if (launched?.responseCode != BillingClient.BillingResponseCode.OK) {
+            _purchaseState.value = PurchaseState.Error(launched?.debugMessage ?: "Google Play unavailable")
+        }
     }
 
     /**
@@ -239,6 +212,7 @@ class BillingManager(
     ) {
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
+                if (purchases.isNullOrEmpty()) _purchaseState.value = PurchaseState.Error("No purchase returned by Google Play")
                 purchases?.forEach { purchase ->
                     handlePurchase(purchase)
                 }
@@ -261,131 +235,137 @@ class BillingManager(
      */
     private fun handlePurchase(purchase: Purchase) {
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) {
-            _purchaseState.value = PurchaseState.Error("Purchase is pending")
+            _purchaseState.value = PurchaseState.Error("Payment pending. Access will activate after Google Play confirms payment.")
             return
         }
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        verifyAndAcknowledge(purchase, uid) { verified, _ ->
+            if (verified != null) {
+                grantVerifiedPurchase(verified.first, verified.second, uid)
+            } else {
+                _purchaseState.value = PurchaseState.Error("Purchase could not be verified. Retry Restore Purchases.")
+            }
+        }
+    }
 
+    private fun verifyAndAcknowledge(
+        purchase: Purchase, uid: String,
+        onComplete: (Pair<String, BillingVerificationResult.Verified>?, Boolean) -> Unit,
+    ) {
+        val id = purchase.products.singleOrNull()
+        if (id == null || MonthlyPlans.tierFor(id) == null || purchase.purchaseState != Purchase.PurchaseState.PURCHASED) {
+            onComplete(null, true); return
+        }
         billingVerifier.verify(purchase) { result ->
-            when (result) {
-                is BillingVerificationResult.Rejected -> {
-                    _hasPremiumAccess.value = false
-                    _currentProduct.value = null
-                    _purchaseState.value = PurchaseState.Error(result.message)
-                }
-                is BillingVerificationResult.Verified -> {
-                    val productId = purchase.products.singleOrNull()
-                    if (productId == null) {
-                        _purchaseState.value = PurchaseState.Error("Invalid product")
-                        return@verify
-                    }
-                    if (!purchase.isAcknowledged && !result.acknowledged) {
-                        acknowledgePurchase(purchase) { acknowledged ->
-                            if (acknowledged) grantVerifiedPurchase(productId)
-                            else _purchaseState.value = PurchaseState.Error("Purchase verified but acknowledgement failed")
-                        }
-                    } else {
-                        grantVerifiedPurchase(productId)
-                    }
+            val verified = result as? BillingVerificationResult.Verified
+            if (verified == null || verified.tier != MonthlyPlans.tierFor(id) ||
+                FirebaseAuth.getInstance().currentUser?.uid != uid ||
+                (id in MonthlyPlans.basePlans && (verified.expiresAtMillis ?: 0L) <= System.currentTimeMillis())) {
+                onComplete(null, (result as? BillingVerificationResult.Rejected)?.definitive == true)
+            } else if (purchase.isAcknowledged || verified.acknowledged) {
+                onComplete(id to verified, false)
+            } else {
+                val client = billingClient
+                if (client == null) { onComplete(null, false); return@verify }
+                client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder()
+                    .setPurchaseToken(purchase.purchaseToken).build()) { response ->
+                    onComplete(if (response.responseCode == BillingClient.BillingResponseCode.OK) id to verified else null, false)
                 }
             }
         }
     }
 
-    private fun grantVerifiedPurchase(productId: String) {
-        _currentProduct.value = productId
-        _hasPremiumAccess.value = true
-        PreferencesManager.savePurchasedPack(productId)
-        _purchaseState.value = PurchaseState.Success(productId)
+    private fun grantVerifiedPurchase(id: String, verified: BillingVerificationResult.Verified, uid: String) {
+        if (FirebaseAuth.getInstance().currentUser?.uid != uid) return
+        PreferencesManager.savePurchasedPack(id, uid, verified.expiresAtMillis)
+        _currentProduct.value = MonthlyPlans.canonicalId(id)
+        refreshCachedAccess()
+        _purchaseState.value = PurchaseState.Success(id)
     }
 
-    /**
-     * Explicitly restores purchases and notifies callback of the result.
-     */
+    private fun refreshCachedAccess() {
+        val id = PreferencesManager.getPurchasedPack()
+        _currentProduct.value = MonthlyPlans.canonicalId(id)
+        _hasPremiumAccess.value = EntitlementStore.DEV_SUPERPOWERS || id != null
+        expiryJob?.cancel()
+        val expiry = PreferencesManager.purchasedPackExpiryMillis()
+        if (id != null && expiry != null && expiry < Long.MAX_VALUE) {
+            expiryJob = scope.launch {
+                delay((expiry - System.currentTimeMillis()).coerceAtLeast(0L) + 1)
+                refreshCachedAccess()
+                restorePurchases()
+            }
+        }
+    }
+
+    /** Reconcile both product types; legacy access is never offered for purchase. */
     fun restorePurchases(onComplete: (Boolean, String?) -> Unit = { _, _ -> }) {
         val client = billingClient
-        if (client == null || !_billingConnectionReady.value) {
-            val localPack = PreferencesManager.getPurchasedPack()
-            onComplete(localPack != null, localPack)
-            return
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (client == null || !_billingConnectionReady.value || uid == null) {
+            onComplete(false, null); return
         }
-
-        client.queryPurchasesAsync(
-            QueryPurchasesParams.newBuilder()
-                .setProductType(BillingClient.ProductType.INAPP)
-                .build()
-        ) { _, inAppPurchases ->
-            val activeInApp = inAppPurchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-            activeInApp.forEach(::handlePurchase)
-
-            client.queryPurchasesAsync(
-                QueryPurchasesParams.newBuilder()
-                    .setProductType(BillingClient.ProductType.SUBS)
-                    .build()
-            ) { _, subsPurchases ->
-                val activeSubs = subsPurchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-                activeSubs.forEach(::handlePurchase)
-
-                val hasActive = activeInApp.isNotEmpty() || activeSubs.isNotEmpty() || _hasPremiumAccess.value
-                val currentPack = _currentProduct.value ?: PreferencesManager.getPurchasedPack()
-                onComplete(hasActive, currentPack)
-            }
-        }
-    }
-
-    /**
-     * Acknowledges the purchase in Google Play
-     */
-    private fun acknowledgePurchase(purchase: Purchase, onResult: (Boolean) -> Unit) {
-        val acknowledgePurchaseParams = AcknowledgePurchaseParams.newBuilder()
-            .setPurchaseToken(purchase.purchaseToken)
-            .build()
-
-        billingClient?.acknowledgePurchase(acknowledgePurchaseParams) { billingResult ->
-            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                Log.d(TAG, "Purchase acknowledged successfully")
-            }
-            onResult(billingResult.responseCode == BillingClient.BillingResponseCode.OK)
-        }
-    }
-
-    /**
-     * Queries existing user purchases
-     */
-    private fun queryPurchases() {
-        billingClient?.queryPurchasesAsync(
-            QueryPurchasesParams.newBuilder()
-                .setProductType(BillingClient.ProductType.INAPP)
-                .build()
-        ) { billingResult, purchases ->
-            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                if (!EntitlementStore.DEV_SUPERPOWERS) {
+        client.queryPurchasesAsync(QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.SUBS).build()) { subResult, subs ->
+            client.queryPurchasesAsync(QueryPurchasesParams.newBuilder()
+                .setProductType(BillingClient.ProductType.INAPP).build()) legacyQuery@ { legacyResult, legacy ->
+                if (subResult.responseCode != BillingClient.BillingResponseCode.OK ||
+                    legacyResult.responseCode != BillingClient.BillingResponseCode.OK ||
+                    FirebaseAuth.getInstance().currentUser?.uid != uid) {
+                    onComplete(false, null); return@legacyQuery
+                }
+                val candidates = (subs.filter { it.products.singleOrNull()?.let(MonthlyPlans.basePlans::containsKey) == true } +
+                    legacy.filter { it.products.singleOrNull()?.let(MonthlyPlans.legacyProducts::contains) == true })
+                    .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+                    .distinctBy { it.purchaseToken }
+                    .sortedByDescending { MonthlyPlans.tierFor(it.products.singleOrNull())?.rank ?: 0 }
+                if (candidates.isEmpty()) {
+                    PreferencesManager.clearPurchasedPack()
                     _hasPremiumAccess.value = false
                     _currentProduct.value = null
+                    onComplete(false, null)
+                } else {
+                    // Verify the highest tier first. Never grant based on a local receipt alone.
+                    var transientFailure = false
+                    fun verifyNext(index: Int) {
+                        if (FirebaseAuth.getInstance().currentUser?.uid != uid) {
+                            onComplete(false, null); return
+                        }
+                        if (index >= candidates.size) {
+                            // Only an authoritative absence/rejection revokes a still-unexpired cache.
+                            if (!transientFailure) PreferencesManager.clearPurchasedPack()
+                            refreshCachedAccess()
+                            onComplete(false, null); return
+                        }
+                        verifyAndAcknowledge(candidates[index], uid) { verified, definitive ->
+                            if (verified != null) {
+                                val cached = PreferencesManager.getPurchasedPack()
+                                val cachedRank = MonthlyPlans.tierFor(cached)?.rank ?: 0
+                                if (!transientFailure || cachedRank <= verified.second.tier.rank) {
+                                    grantVerifiedPurchase(verified.first, verified.second, uid)
+                                }
+                                onComplete(true, PreferencesManager.getPurchasedPack())
+                            } else {
+                                transientFailure = transientFailure || !definitive
+                                verifyNext(index + 1)
+                            }
+                        }
+                    }
+                    verifyNext(0)
                 }
-                purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-                    .forEach(::handlePurchase)
-                Log.d(TAG, "Existing INAPP purchases: ${purchases.size}")
-            }
-        }
-        // Also query subscriptions so entitlement is restored correctly on launch
-        billingClient?.queryPurchasesAsync(
-            QueryPurchasesParams.newBuilder()
-                .setProductType(BillingClient.ProductType.SUBS)
-                .build()
-        ) { billingResult, purchases ->
-            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-                    .forEach(::handlePurchase)
-                Log.d(TAG, "Existing SUBS purchases: ${purchases.size}")
             }
         }
     }
+
+    private fun queryPurchases() = restorePurchases()
 
     /**
      * Releases resources
      */
     fun release() {
         _billingConnectionReady.value = false
+        FirebaseAuth.getInstance().removeAuthStateListener(authListener)
+        expiryJob?.cancel()
         billingClient?.endConnection()
         billingClient = null
     }

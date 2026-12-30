@@ -5,6 +5,8 @@ import json
 import logging
 import time
 from datetime import datetime, timezone
+from urllib.parse import quote
+from sqlalchemy.exc import IntegrityError
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -21,7 +23,13 @@ router = APIRouter(prefix="/api/billing", tags=["Billing"])
 logger = logging.getLogger(__name__)
 
 PACKAGE_NAME = "com.royalshield.app"
+MONTHLY_PRODUCTS = {
+    "1starterpack": {"tier": "STARTER", "level": 1, "base_plan": "starter-monthly"},
+    "gold_pack": {"tier": "GOLD", "level": 2, "base_plan": "gold-monthly"},
+    "ultimate_pack": {"tier": "ULTIMATE", "level": 3, "base_plan": "3-ultimate-pack"},
+}
 VALID_PRODUCTS = {
+    **MONTHLY_PRODUCTS,
     "lifetime_starter": {"tier": "STARTER", "level": 1},
     "lifetime_gold": {"tier": "GOLD", "level": 2},
     "lifetime_ultimate": {"tier": "ULTIMATE", "level": 3},
@@ -111,12 +119,15 @@ async def verify_google_play_purchase(
     purchase_token: str,
 ) -> dict:
     access_token = await get_google_access_token(service_account_json)
-    url = (
-        "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/"
-        f"{package_name}/purchases/products/{product_id}/tokens/{purchase_token}"
-    )
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        response = await client.get(url, headers={"Authorization": f"Bearer {access_token}"})
+    token = quote(purchase_token, safe="")
+    prefix = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{package_name}/purchases"
+    url = (f"{prefix}/subscriptionsv2/tokens/{token}" if product_id in MONTHLY_PRODUCTS
+           else f"{prefix}/products/{product_id}/tokens/{token}")
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(url, headers={"Authorization": f"Bearer {access_token}"})
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail=_detail("BILLING_PROVIDER_ERROR", "Google Play verification is temporarily unavailable")) from None
 
     if response.status_code == 404:
         raise HTTPException(
@@ -177,36 +188,60 @@ async def verify_purchase(
         payload.purchaseToken,
     )
     expected_account_id = hashlib.sha256(firebase_uid.encode("utf-8")).hexdigest()
-    if purchase.get("obfuscatedExternalAccountId") != expected_account_id:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=_detail("PURCHASE_ACCOUNT_MISMATCH", "Purchase is not linked to this account"),
-        )
-    if purchase.get("purchaseState") != 0:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=_detail("PURCHASE_NOT_ACTIVE", "Purchase is not completed and active"),
-        )
-    if purchase.get("consumptionState") == 1:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=_detail("PURCHASE_ALREADY_CONSUMED", "Purchase has already been consumed"),
-        )
-
     purchase_time = None
-    if purchase.get("purchaseTimeMillis"):
-        purchase_time = datetime.fromtimestamp(int(purchase["purchaseTimeMillis"]) / 1000, tz=timezone.utc)
+    expires_at = None
+    if payload.productId in MONTHLY_PRODUCTS:
+        account = purchase.get("externalAccountIdentifiers") or {}
+        if account.get("obfuscatedExternalAccountId") != expected_account_id:
+            raise HTTPException(status_code=422, detail=_detail("PURCHASE_ACCOUNT_MISMATCH", "Purchase is not linked to this account"))
+        # CANCELED subscriptions retain paid access until expiration; grace period
+        # is active per Play. Pending, on-hold, paused and expired do not grant access.
+        if purchase.get("subscriptionState") not in {
+            "SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "SUBSCRIPTION_STATE_CANCELED"
+        }:
+            raise HTTPException(status_code=422, detail=_detail("PURCHASE_NOT_ACTIVE", "Subscription is not active"))
+        items = [item for item in purchase.get("lineItems", [])
+                 if item.get("productId") == payload.productId
+                 and (item.get("offerDetails") or {}).get("basePlanId") == product["base_plan"]
+                 and "autoRenewingPlan" in item]
+        try:
+            expires_at = max(datetime.fromisoformat(item["expiryTime"].replace("Z", "+00:00")) for item in items)
+            if expires_at.tzinfo is None or expires_at <= datetime.now(timezone.utc):
+                raise ValueError("expired")
+        except (KeyError, TypeError, ValueError):
+            raise HTTPException(status_code=422, detail=_detail("PURCHASE_NOT_ACTIVE", "Matching monthly subscription is not active")) from None
+        acknowledged = purchase.get("acknowledgementState") == "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"
+        if purchase.get("startTime"):
+            try:
+                purchase_time = datetime.fromisoformat(purchase["startTime"].replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                pass
+    else:
+        if purchase.get("obfuscatedExternalAccountId") != expected_account_id:
+            raise HTTPException(status_code=422, detail=_detail("PURCHASE_ACCOUNT_MISMATCH", "Purchase is not linked to this account"))
+        if purchase.get("purchaseState") != 0:
+            raise HTTPException(status_code=422, detail=_detail("PURCHASE_NOT_ACTIVE", "Purchase is not completed and active"))
+        if purchase.get("consumptionState") == 1:
+            raise HTTPException(status_code=422, detail=_detail("PURCHASE_ALREADY_CONSUMED", "Purchase has already been consumed"))
+        if purchase.get("purchaseTimeMillis"):
+            purchase_time = datetime.fromtimestamp(int(purchase["purchaseTimeMillis"]) / 1000, tz=timezone.utc)
+        acknowledged = purchase.get("acknowledgementState") == 1
+
     verified_at = datetime.now(timezone.utc)
     entitlement = existing or BillingEntitlement(purchase_token_hash=token_hash)
     entitlement.firebase_uid = firebase_uid
     entitlement.product_id = payload.productId
     entitlement.tier = product["tier"]
     entitlement.level = product["level"]
-    entitlement.acknowledged = purchase.get("acknowledgementState") == 1
+    entitlement.acknowledged = acknowledged
     entitlement.verified_at = verified_at
     entitlement.purchase_time = purchase_time
     db.add(entitlement)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=_detail("PURCHASE_TOKEN_ALREADY_CLAIMED", "Purchase is already being verified; retry")) from None
 
     return {
         "status": "READY",
@@ -216,6 +251,7 @@ async def verify_purchase(
             "productId": payload.productId,
             "verified": True,
             "acknowledged": entitlement.acknowledged,
+            "expiresAtMillis": int(expires_at.timestamp() * 1000) if expires_at else None,
         },
         "verifiedAt": verified_at.isoformat(),
     }
@@ -239,7 +275,7 @@ def get_products():
     return {
         "status": "READY",
         "products": [
-            {"id": product_id, "tier": data["tier"], "type": "one-time"}
-            for product_id, data in VALID_PRODUCTS.items()
+            {"id": product_id, "tier": data["tier"], "type": "subscription", "basePlanId": data["base_plan"], "period": "P1M"}
+            for product_id, data in MONTHLY_PRODUCTS.items()
         ],
     }

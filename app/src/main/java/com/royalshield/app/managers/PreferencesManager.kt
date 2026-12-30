@@ -286,13 +286,29 @@ object PreferencesManager {
 
     // ===== Purchase / Pack Management (SENSIBLE → securePrefs) =====
 
-    fun savePurchasedPack(packId: String) {
-        if (isInitialized()) securePrefs.edit().putString(KEY_PURCHASED_PACK, packId).apply()
+    fun savePurchasedPack(packId: String, uid: String, expiresAtMillis: Long?) {
+        if (isInitialized()) securePrefs.edit()
+            .putString(KEY_PURCHASED_PACK, packId)
+            .putString("purchase_verified_uid", uid)
+            .putLong("purchase_verified_expiry", expiresAtMillis ?: Long.MAX_VALUE)
+            .apply()
     }
 
+    fun clearPurchasedPack() {
+        if (isInitialized()) securePrefs.edit().remove(KEY_PURCHASED_PACK)
+            .remove("purchase_verified_uid").remove("purchase_verified_expiry").apply()
+    }
+
+    fun purchasedPackExpiryMillis(): Long? =
+        if (getPurchasedPack() != null && isInitialized()) securePrefs.getLong("purchase_verified_expiry", 0L) else null
+
     fun getPurchasedPack(): String? {
-        if (EntitlementStore.DEV_SUPERPOWERS) return "lifetime_ultimate"
-        return if (isInitialized()) securePrefs.getString(KEY_PURCHASED_PACK, null) else null
+        if (EntitlementStore.DEV_SUPERPOWERS) return com.royalshield.app.billing.MonthlyPlans.ULTIMATE
+        if (!isInitialized()) return null
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return null
+        if (securePrefs.getString("purchase_verified_uid", null) != uid ||
+            securePrefs.getLong("purchase_verified_expiry", 0L) <= System.currentTimeMillis()) return null
+        return securePrefs.getString(KEY_PURCHASED_PACK, null)
     }
     
     // ===== VirusTotal API Key (SENSIBLE → securePrefs) =====
@@ -373,8 +389,8 @@ object PreferencesManager {
         if (EntitlementStore.DEV_SUPERPOWERS) return true
         val pack = getPurchasedPack()
         if (pack != null && pack != "free") return true
-        val tier = getUserPlanTier()
-        return tier == "SOLO" || tier == "DUO" || tier == "STARTER" || tier == "GOLD" || tier == "ULTIMATE"
+        // Plan preferences alone are not proof of a valid Play purchase.
+        return false
     }
 
     // ===== Loyalty Cache =====

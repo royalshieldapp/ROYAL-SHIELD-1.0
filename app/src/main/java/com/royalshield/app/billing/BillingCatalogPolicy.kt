@@ -7,11 +7,7 @@ sealed interface BillingCatalogState {
 }
 
 object BillingCatalogPolicy {
-    val requiredProductIds = setOf(
-        "lifetime_starter",
-        "lifetime_gold",
-        "lifetime_ultimate",
-    )
+    val requiredProductIds = MonthlyPlans.basePlans.keys
 
     fun evaluate(
         isBillingReady: Boolean,
@@ -21,7 +17,7 @@ object BillingCatalogPolicy {
 
         val missingProducts = requiredProductIds - returnedProductIds
         return when {
-            missingProducts.isEmpty() -> BillingCatalogState.Ready
+            returnedProductIds.any { it in requiredProductIds } -> BillingCatalogState.Ready
             returnedProductIds.isEmpty() -> BillingCatalogState.Unavailable(
                 "Google Play did not return any active plans. Ensure your Google account is enrolled as an authorized tester in Google Play Console internal testing track."
             )

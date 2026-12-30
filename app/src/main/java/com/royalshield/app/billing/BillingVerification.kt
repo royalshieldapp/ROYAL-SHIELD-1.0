@@ -33,8 +33,8 @@ object BillingVerificationDecision {
 }
 
 sealed class BillingVerificationResult {
-    data class Verified(val tier: SubscriptionTier, val acknowledged: Boolean) : BillingVerificationResult()
-    data class Rejected(val message: String) : BillingVerificationResult()
+    data class Verified(val tier: SubscriptionTier, val acknowledged: Boolean, val expiresAtMillis: Long? = null) : BillingVerificationResult()
+    data class Rejected(val message: String, val definitive: Boolean = false) : BillingVerificationResult()
 }
 
 fun interface BillingVerifier {
@@ -89,7 +89,8 @@ class RenderBillingVerifier(
                                 }.getOrNull()?.takeIf { it.isNotBlank() }
                                 callback(
                                     BillingVerificationResult.Rejected(
-                                        serverMessage ?: "Purchase was not verified (HTTP ${response.code})"
+                                        serverMessage ?: "Purchase was not verified (HTTP ${response.code})",
+                                        definitive = response.code == 422 || (response.code == 409 && serverMessage?.contains("another account") == true)
                                     )
                                 )
                                 return
@@ -102,13 +103,17 @@ class RenderBillingVerifier(
                                     entitlement.optBoolean("verified", false),
                                     entitlement.optString("tier"),
                                 )
-                                if (tier == null) {
+                                val expiry = entitlement.optLong("expiresAtMillis", 0L).takeIf { it > 0 }
+                                if (tier == null || tier != MonthlyPlans.tierFor(productId) ||
+                                    entitlement.optString("productId") != productId ||
+                                    (productId in MonthlyPlans.basePlans && (expiry ?: 0L) <= System.currentTimeMillis())) {
                                     callback(BillingVerificationResult.Rejected("Purchase was not verified"))
                                 } else {
                                     callback(
                                         BillingVerificationResult.Verified(
                                             tier,
                                             entitlement.optBoolean("acknowledged", false),
+                                            expiry,
                                         )
                                     )
                                 }
