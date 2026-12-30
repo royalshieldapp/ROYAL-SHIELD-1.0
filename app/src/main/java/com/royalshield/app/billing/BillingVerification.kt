@@ -14,6 +14,7 @@ import okhttp3.Response
 import org.json.JSONObject
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 object BillingVerificationDecision {
     fun obfuscatedAccountId(uid: String): String = MessageDigest.getInstance("SHA-256")
@@ -42,7 +43,11 @@ fun interface BillingVerifier {
 
 class RenderBillingVerifier(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val client: OkHttpClient = OkHttpClient(),
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(35, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build(),
 ) : BillingVerifier {
     override fun verify(purchase: Purchase, callback: (BillingVerificationResult) -> Unit) {
         val user = auth.currentUser
@@ -79,7 +84,14 @@ class RenderBillingVerifier(
                         response.use {
                             val body = response.body?.string().orEmpty()
                             if (!response.isSuccessful) {
-                                callback(BillingVerificationResult.Rejected("Purchase was not verified"))
+                                val serverMessage = runCatching {
+                                    JSONObject(body).optJSONObject("detail")?.optString("message")
+                                }.getOrNull()?.takeIf { it.isNotBlank() }
+                                callback(
+                                    BillingVerificationResult.Rejected(
+                                        serverMessage ?: "Purchase was not verified (HTTP ${response.code})"
+                                    )
+                                )
                                 return
                             }
                             try {
