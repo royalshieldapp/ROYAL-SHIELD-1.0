@@ -1,8 +1,8 @@
 <resources>
     <!-- App Name -->
     <string name="app_name">Royal Shield</string>
-    <string name="firebase_web_client_id">1073150266100-gfkvt95bjl3cgdfb6kmrhos2kogmhpgt.apps.googleusercontent.com</string>
-    <string name="default_web_client_id">1073150266100-gfkvt95bjl3cgdfb6kmrhos2kogmhpgt.apps.googleusercontent.com</string>
+    <string name="firebase_web_client_id">1073150266100-iqolg4uid58mk2huanrofq07r8nf85p5.apps.googleusercontent.com</string>
+    <string name="default_web_client_id">1073150266100-iqolg4uid58mk2huanrofq07r8nf85p5.apps.googleusercontent.com</string>
 
     <!-- Navigation -->
     <string name="nav_dashboard">Dashboard</string>
