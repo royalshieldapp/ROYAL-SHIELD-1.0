@@ -13,6 +13,7 @@ from services.forecast.inference import (
     CellPrediction,
     ForecastInferenceService,
     InferenceUnavailableError,
+    MAX_DEGRADED_FRESHNESS_DAYS,
 )
 from services.forecast.models import ForecastObservation
 
@@ -129,7 +130,7 @@ def load_forecast_presentation(
     valid_rows_by_cell = {
         cell: cell_rows
         for cell, cell_rows in rows_by_cell.items()
-        if 0 <= (as_of - max(r.observed_date for r in cell_rows)).days <= 365
+        if 0 <= (as_of - max(r.observed_date for r in cell_rows)).days <= MAX_DEGRADED_FRESHNESS_DAYS
     }
     cells = tuple(sorted(valid_rows_by_cell))
     if not cells:

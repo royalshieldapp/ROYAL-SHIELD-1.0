@@ -10,6 +10,10 @@ from sqlalchemy.orm import Session
 
 from api.contracts.status import AvailabilityResponse, degraded, ready, unavailable
 from services.forecast.artifact_store import PostgresArtifactStore
+from services.forecast.inference import (
+    MAX_DEGRADED_FRESHNESS_DAYS,
+    READY_FRESHNESS_DAYS,
+)
 from services.forecast.importers.miami_dade import APPROVED_SOURCE_DATASETS
 from services.forecast.models import (
     ForecastObservation,
@@ -24,8 +28,8 @@ from services.geospatial.database.connection import get_db
 router = APIRouter(prefix="/api/v1/features", tags=["Feature Availability"])
 
 
-MAX_FORECAST_FRESHNESS_DAYS = 365
-READY_FORECAST_FRESHNESS_DAYS = 7
+MAX_FORECAST_FRESHNESS_DAYS = MAX_DEGRADED_FRESHNESS_DAYS
+READY_FORECAST_FRESHNESS_DAYS = READY_FRESHNESS_DAYS
 
 
 class AdvancedFeatureStatusResponse(BaseModel):
@@ -147,7 +151,8 @@ def _verified_forecast_status(db: Session) -> AvailabilityResponse:
                 select(IngestionRun.source, IngestionRun.source_dataset)
                 .where(
                     IngestionRun.status == "COMPLETED",
-                    IngestionRun.accepted_count > 0,
+                    (IngestionRun.accepted_count > 0)
+                    | (IngestionRun.deduplicated_count > 0),
                 )
                 .distinct()
             ).all()

@@ -15,6 +15,9 @@ from services.forecast.artifact_store import LoadedArtifact, PostgresArtifactSto
 from services.forecast.models import ForecastObservation
 from services.forecast.training import FEATURE_SCHEMA
 
+READY_FRESHNESS_DAYS = 7
+MAX_DEGRADED_FRESHNESS_DAYS = 540
+
 
 class InferenceUnavailableError(RuntimeError):
     """Safe internal signal that inference evidence is incomplete."""
@@ -191,9 +194,9 @@ class ForecastInferenceService:
             freshness_days = (as_of - latest_date).days
             if freshness_days < 0:
                 raise InferenceUnavailableError("observation freshness is invalid")
-            if freshness_days > 365:
+            if freshness_days > MAX_DEGRADED_FRESHNESS_DAYS:
                 raise InferenceUnavailableError("observations are stale")
-            status = "READY" if freshness_days <= 7 else "DEGRADED"
+            status = "READY" if freshness_days <= READY_FRESHNESS_DAYS else "DEGRADED"
             results.append(
                 CellPrediction(
                     status=status,
