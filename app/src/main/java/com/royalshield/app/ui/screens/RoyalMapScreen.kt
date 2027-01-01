@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
+import com.royalshield.app.ui.components.RoyalIcon as Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -662,12 +663,9 @@ fun RoyalMapScreen(
                 )
             }
 
-            // === Forecast Engine: H3 risk zones (softened, LOD-adapted polygons) ===
+            // === Forecast Engine: Soft round feathered glow zones (no straight polygon edges) ===
             if (riskState.mapStatus == RiskMapStatus.LOADED && shouldShowZonePolygons(currentZoom)) {
-                val fillAlphaUnselected = riskPolygonFillAlphaForZoom(currentZoom, selected = false)
-                val fillAlphaSelected = riskPolygonFillAlphaForZoom(currentZoom, selected = true)
-                val strokeAlphaUnselected = riskPolygonStrokeAlphaForZoom(currentZoom, selected = false)
-                val strokeAlphaSelected = riskPolygonStrokeAlphaForZoom(currentZoom, selected = true)
+                val baseGlowAlpha = radialOverlayAlphaForZoom(currentZoom).coerceIn(0.45f, 0.85f)
                 riskState.normalizedRiskZones
                     .filter { it.polygon.size >= 3 && isZoneVisible(riskCategory(it.riskLevel).forecastLayer(), it.h3Cell) }
                     .forEach { zone ->
@@ -678,13 +676,13 @@ fun RoyalMapScreen(
                         RoyalMapZoneCategory.RISK -> MapRed
                     }
                     val isSelected = riskState.selectedNormalizedZone?.h3Cell == zone.h3Cell
-                    Polygon(
-                        points = zone.polygon,
+                    val glowDiameterMeters = if (isSelected) 980f else 760f
+                    GroundOverlay(
+                        position = GroundOverlayPosition.create(details.center, glowDiameterMeters),
+                        image = RadialGlowCache.get(riskColor),
+                        transparency = if (isSelected) 0.08f else (1f - baseGlowAlpha),
+                        zIndex = if (isSelected) 3f else 2f,
                         clickable = true,
-                        geodesic = true,
-                        fillColor = riskColor.copy(alpha = if (isSelected) fillAlphaSelected else fillAlphaUnselected),
-                        strokeColor = riskColor.copy(alpha = if (isSelected) strokeAlphaSelected else strokeAlphaUnselected),
-                        strokeWidth = if (isSelected) 3.5f else 1.2f,
                         onClick = {
                             selectedFamilyZone = null
                             riskVm.selectNormalizedZone(zone)
@@ -1077,12 +1075,19 @@ fun RoyalMapScreen(
                     onToggleCyber = { toggleSignalLayer("Cyber", showCyber) { showCyber = it } }
                 )
             } else {
-                Text(
-                    "Advanced map intelligence unavailable",
-                    color = RoyalGold,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.Black.copy(alpha = 0.72f),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, RoyalGold.copy(alpha = 0.35f)),
+                ) {
+                    Text(
+                        "Threat signal layers unavailable",
+                        color = RoyalGold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
             AnimatedVisibility(visible = selectedTab == RoyalMapTab.CONTROL, enter = fadeIn(), exit = fadeOut()) {
                 RoyalMapControlPanel(
