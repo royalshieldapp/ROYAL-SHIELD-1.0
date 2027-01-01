@@ -211,6 +211,24 @@ private val SplashMatrixPalette = listOf(
 
 @Composable
 fun SplashScreen(onTimeout: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reduceMotion = remember(context) {
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) <= 0f
+    }
+    com.royalshield.app.ui.components.RoyalSplash(
+        crestId = R.drawable.royal_crest,
+        titleId = R.drawable.royal_name,
+        reduceMotion = reduceMotion,
+        onFinished = onTimeout,
+    )
+}
+
+@Composable
+private fun SplashScreenPrevious(onTimeout: () -> Unit) {
     val messages = listOf(
         "INITIALIZING PROTECTION...",
         "SCANNING THREAT SURFACE...",
@@ -273,7 +291,7 @@ fun SplashScreen(onTimeout: () -> Unit) {
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(id = R.drawable.royal_shield_splash_logo),
+                painter = androidx.compose.ui.res.painterResource(id = R.drawable.royal_crest),
                 contentDescription = "Royal Shield Logo",
                 modifier = Modifier
                     .size(200.dp)
