@@ -273,10 +273,10 @@ fun SplashScreen(onTimeout: () -> Unit) {
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(id = R.drawable.royal_shield_logo),
+                painter = androidx.compose.ui.res.painterResource(id = R.drawable.royal_shield_splash_logo),
                 contentDescription = "Royal Shield Logo",
                 modifier = Modifier
-                    .size(180.dp)
+                    .size(200.dp)
                     .graphicsLayer {
                         scaleX = logoScale
                         scaleY = logoScale
@@ -317,17 +317,65 @@ fun SplashScreen(onTimeout: () -> Unit) {
                             lineTo(size.width, baseline)
                         }
                         val traceMeasure = PathMeasure().apply { setPath(trace, forceClosed = false) }
-                        val traceColor = RoyalGold.copy(alpha = 0.85f)
-                        val lineStyle = Stroke(width = 4.dp.toPx())
-                        val pulseRadius = 4.dp.toPx()
+                        val outerGlowBrush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                RoyalGold.copy(alpha = 0.22f),
+                                Color(0xFFFFD54F).copy(alpha = 0.30f),
+                                RoyalGold.copy(alpha = 0.22f),
+                                Color.Transparent
+                            )
+                        )
+                        val midGlowBrush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                RoyalGold.copy(alpha = 0.50f),
+                                Color(0xFFFFE082).copy(alpha = 0.60f),
+                                RoyalGold.copy(alpha = 0.50f),
+                                Color.Transparent
+                            )
+                        )
+                        val coreBrush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                RoyalGold.copy(alpha = 0.90f),
+                                Color(0xFFFFF3C4),
+                                RoyalGold.copy(alpha = 0.90f),
+                                Color.Transparent
+                            )
+                        )
+                        val cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        val join = androidx.compose.ui.graphics.StrokeJoin.Round
+                        val outerGlowStyle = Stroke(width = 14.dp.toPx(), cap = cap, join = join)
+                        val midGlowStyle = Stroke(width = 7.dp.toPx(), cap = cap, join = join)
+                        val coreStyle = Stroke(width = 2.6.dp.toPx(), cap = cap, join = join)
+                        val pulseOuterRadius = 16.dp.toPx()
+                        val pulseCoreRadius = 3.5.dp.toPx()
 
                         onDrawBehind {
-                            drawPath(trace, color = traceColor, style = lineStyle)
+                            drawPath(trace, brush = outerGlowBrush, style = outerGlowStyle)
+                            drawPath(trace, brush = midGlowBrush, style = midGlowStyle)
+                            drawPath(trace, brush = coreBrush, style = coreStyle)
                             if (traceMeasure.length > 0f) {
+                                val pos = traceMeasure.getPosition(traceMeasure.length * heartbeatProgress)
                                 drawCircle(
-                                    color = Color.White.copy(alpha = 0.9f),
-                                    radius = pulseRadius,
-                                    center = traceMeasure.getPosition(traceMeasure.length * heartbeatProgress)
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFFFF3C4).copy(alpha = 0.95f),
+                                            RoyalGold.copy(alpha = 0.50f),
+                                            RoyalGold.copy(alpha = 0.14f),
+                                            Color.Transparent
+                                        ),
+                                        center = pos,
+                                        radius = pulseOuterRadius
+                                    ),
+                                    radius = pulseOuterRadius,
+                                    center = pos
+                                )
+                                drawCircle(
+                                    color = Color(0xFFFFF8E1),
+                                    radius = pulseCoreRadius,
+                                    center = pos
                                 )
                             }
                         }
