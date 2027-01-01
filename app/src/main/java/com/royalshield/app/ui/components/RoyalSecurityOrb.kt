@@ -396,55 +396,53 @@ float fbm(float2 p) {
 
 half4 main(float2 fragCoord) {
     float minRes = min(uResolution.x, uResolution.y);
-    float2 uv = (fragCoord - 0.5 * uResolution) / max(minRes, 1.0) * 2.15;
+    float2 uv = (fragCoord - 0.5 * uResolution) / max(minRes, 1.0) * 2.18;
     float r = length(uv);
     float ang = atan(uv.y, uv.x);
 
-    float t = uTime * (0.45 + 0.55 * uEnergy);
+    float t = uTime * (0.55 + 0.55 * uEnergy);
 
-    // Organic radial distortion like reactbits.dev liquid Orb
-    float warpA = fbm(float2(cos(ang) * 1.45 + t * 0.55, sin(ang) * 1.45 - t * 0.42));
-    float warpB = fbm(uv * 2.0 + float2(-t * 0.65, t * 0.48) + warpA * 1.1);
-    float wobble = (warpA - 0.5) * (0.09 + 0.06 * uEnergy) + (warpB - 0.5) * 0.05;
-    float d = r + wobble;
+    // React Bits style fluid silk distortion around a hollow obsidian core
+    float n1 = fbm(float2(cos(ang) * 1.6 + t * 0.42, sin(ang) * 1.6 - t * 0.36));
+    float n2 = fbm(uv * 2.15 + float2(-t * 0.52, t * 0.40) + n1 * 1.25);
+    float innerRadius = 0.68 + (n1 - 0.5) * (0.07 + 0.05 * uEnergy) + (n2 - 0.5) * 0.035;
+    float edgeDist = r - innerRadius;
 
-    // Rotating luminous rim light
-    float rimAngle1 = ang - t * 1.15;
-    float rimAngle2 = ang + t * 0.72 + 2.1;
-    float rimSweep1 = pow(0.5 + 0.5 * cos(rimAngle1), 2.6);
-    float rimSweep2 = pow(0.5 + 0.5 * cos(rimAngle2), 3.4);
+    // Rotating luminous gold aurora arcs (primary + counter-rotating secondary)
+    float arc1 = pow(0.5 + 0.5 * cos(ang - t * 1.05 + n1 * 2.2), 2.4);
+    float arc2 = pow(0.5 + 0.5 * cos(ang + t * 0.78 + 2.4 + n2 * 1.8), 3.0);
+    float arc3 = pow(0.5 + 0.5 * cos(ang * 2.0 - t * 0.65), 4.0);
 
-    float ring = exp(-abs(d - 0.76) * (9.5 - 2.0 * uEnergy));
-    float innerEdge = smoothstep(0.84, 0.58, d);
-    float outerHalo = exp(-max(d - 0.72, 0.0) * 4.2) * smoothstep(1.06, 0.65, r);
+    // Crisp luminous ring + soft outer bloom + deep hollow center
+    float coreMask = smoothstep(0.06, -0.02, edgeDist);
+    float innerVoid = smoothstep(-0.01, -0.24, edgeDist);
+    float brightRim = exp(-abs(edgeDist) * (15.0 - 2.5 * uEnergy));
+    float midRibbon = exp(-abs(edgeDist - 0.045 * sin(ang * 2.0 + t * 1.1)) * 7.2);
+    float outerBloom = exp(-max(edgeDist, 0.0) * 4.4) * smoothstep(1.06, 0.70, r);
 
-    // Luxury Black & Gold palette
-    float3 darkAmber  = float3(0.45, 0.24, 0.02);
-    float3 royalGold  = float3(1.00, 0.78, 0.16);
-    float3 champagne  = float3(1.00, 0.91, 0.55);
-    float3 whiteHot   = float3(1.00, 0.98, 0.88);
-    float3 obsidian   = float3(0.03, 0.02, 0.01);
+    // Luxury React Bits Gold palette
+    float3 deepObsidian = float3(0.02, 0.015, 0.008);
+    float3 antiqueGold  = float3(0.62, 0.36, 0.04);
+    float3 royalGold    = float3(1.00, 0.79, 0.18);
+    float3 champagne    = float3(1.00, 0.92, 0.62);
+    float3 whiteHot     = float3(1.00, 0.99, 0.92);
 
-    // Swirling internal liquid plasma filaments
-    float swirl = fbm(uv * 2.35 + float2(sin(t * 0.7 + warpB * 2.5), cos(t * 0.6 - warpA * 2.5)));
-    float filament = pow(clamp(swirl, 0.0, 1.0), 2.0) * innerEdge;
+    // Deep glossy dark interior with only delicate inner caustic reflection
+    float caustic = pow(clamp(n2, 0.0, 1.0), 3.2) * (1.0 - innerVoid) * coreMask;
+    float3 col = deepObsidian * coreMask * 0.78;
+    col += mix(antiqueGold, royalGold, n1) * caustic * 0.95;
 
-    float3 col = obsidian * innerEdge * 0.85;
-    col += mix(darkAmber, royalGold, clamp(warpB * 1.3, 0.0, 1.0)) * filament * (0.65 + 0.45 * uEnergy);
-    col += mix(royalGold, champagne, rimSweep1) * ring * (0.65 + 0.95 * rimSweep1 + 0.45 * rimSweep2);
-    col += whiteHot * pow(ring, 2.2) * (0.28 + 0.55 * rimSweep1) * (0.7 + 0.5 * uEnergy);
-    col += mix(darkAmber, royalGold, 0.6) * outerHalo * (0.35 + 0.28 * uEnergy);
+    // Sweeping molten gold aurora ribbons
+    float3 rimColor = mix(antiqueGold, royalGold, clamp(0.35 + arc1 * 0.65, 0.0, 1.0));
+    rimColor = mix(rimColor, champagne, clamp(arc2 * 0.75 + arc3 * 0.35, 0.0, 1.0));
+    col += rimColor * midRibbon * (0.58 + 0.95 * arc1 + 0.55 * arc2) * (0.85 + 0.40 * uEnergy);
+    col += mix(royalGold, whiteHot, arc1 * 0.8 + arc2 * 0.2) * brightRim * (0.80 + 0.75 * arc1 + 0.35 * uEnergy);
+    col += mix(antiqueGold, royalGold, 0.55) * outerBloom * (0.32 + 0.28 * uEnergy + 0.25 * arc1);
 
-    // Subtle specular crest inside top-left of sphere
-    float2 specPos = uv - float2(-0.24 + 0.06 * sin(t * 0.8), -0.26 + 0.05 * cos(t * 0.9));
-    float spec = exp(-dot(specPos, specPos) * 14.0) * innerEdge;
-    col += champagne * spec * 0.36;
+    float alpha = clamp(coreMask * 0.72 + midRibbon * 0.92 + brightRim + outerBloom * 0.52, 0.0, 1.0);
+    // Feather cleanly to zero at canvas edges so there is never a hard box
+    alpha *= smoothstep(1.06, 0.91, r);
 
-    float alpha = clamp(innerEdge * 0.92 + ring * 0.95 + outerHalo * 0.55, 0.0, 1.0);
-    // Soft feather out near canvas boundary so there is never a hard clipped box
-    alpha *= smoothstep(1.06, 0.90, r);
-
-    // Premultiplied alpha for Compose Canvas
     return half4(col * alpha, alpha);
 }
 """

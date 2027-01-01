@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.FamilyRestroom
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.*
+import com.royalshield.app.ui.components.RoyalIcon as Icon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -454,14 +455,21 @@ fun DashboardScreen(
                                     .background(
                                         Brush.linearGradient(
                                             colors = listOf(
-                                                Color(0xFF161616).copy(alpha = 0.95f),
-                                                Color(0xFF0C0C0C).copy(alpha = 0.9f)
+                                                Color(0xFF261C07).copy(alpha = 0.94f),
+                                                Color(0xFF120D03).copy(alpha = 0.94f)
                                             )
                                         )
                                     )
                                     .border(
-                                        width = 1.dp,
-                                        brush = Brush.sweepGradient(item.gradientColors),
+                                        width = 1.4.dp,
+                                        brush = Brush.sweepGradient(
+                                            listOf(
+                                                RoyalGold.copy(alpha = 0.85f),
+                                                Color(0xFFFFE590).copy(alpha = 0.7f),
+                                                Color(0xFF8C6514).copy(alpha = 0.65f),
+                                                RoyalGold.copy(alpha = 0.85f)
+                                            )
+                                        ),
                                         shape = RoundedCornerShape(16.dp)
                                     )
                                     .dashboardGoldFrame()
@@ -534,14 +542,21 @@ fun DashboardScreen(
                                     .background(
                                         Brush.linearGradient(
                                             colors = listOf(
-                                                Color(0xFF161616).copy(alpha = 0.95f),
-                                                Color(0xFF0C0C0C).copy(alpha = 0.9f)
+                                                Color(0xFF261C07).copy(alpha = 0.94f),
+                                                Color(0xFF120D03).copy(alpha = 0.94f)
                                             )
                                         )
                                     )
                                     .border(
-                                        width = 1.dp,
-                                        brush = Brush.sweepGradient(item.gradientColors),
+                                        width = 1.4.dp,
+                                        brush = Brush.sweepGradient(
+                                            listOf(
+                                                RoyalGold.copy(alpha = 0.85f),
+                                                Color(0xFFFFE590).copy(alpha = 0.7f),
+                                                Color(0xFF8C6514).copy(alpha = 0.65f),
+                                                RoyalGold.copy(alpha = 0.85f)
+                                            )
+                                        ),
                                         shape = RoundedCornerShape(16.dp)
                                     )
                                     .dashboardGoldFrame()
@@ -1213,6 +1228,7 @@ private fun DashboardCommandCenter(
     var isExpanded by remember { mutableStateOf(false) }
     var showCommandLog by remember { mutableStateOf(false) }
     var showCyberNews by remember { mutableStateOf(false) }
+    var showAlerts by remember { mutableStateOf(false) }
     val openItems = items.count { !it.status.equals("Resolved", ignoreCase = true) }
 
     LaunchedEffect(isExpanded) {
@@ -1230,65 +1246,33 @@ private fun DashboardCommandCenter(
                 .clickable { isExpanded = !isExpanded }
         ) {
             Image(
-                painter = painterResource(R.drawable.bg_category_header_gold_rounded),
+                painter = painterResource(R.drawable.bg_gold_frame_rounded),
                 contentDescription = null,
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier.fillMaxSize()
             )
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(start = 52.dp, end = 52.dp, top = 6.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Column {
-                        Text(
-                            text = "CONTROL",
-                            color = RoyalGold,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.sp
-                        )
-                        Text(
-                            text = if (isExpanded) "Mini panel active" else "Tap to open",
-                            color = Color.White.copy(alpha = 0.72f),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .height(24.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.Transparent)
-                            .border(
-                                1.2.dp,
-                                if (openItems > 0) Color(0xFFFF3B30).copy(alpha = 0.85f)
-                                else Color(0xFF00FF94).copy(alpha = 0.85f),
-                                RoundedCornerShape(12.dp)
-                            )
-                            .padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (openItems > 0) "$openItems ALERTS" else "CLEAR",
-                            color = if (openItems > 0) Color(0xFFFF8A80) else Color(0xFF00FF94),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                Text(
+                    text = "CONTROL",
+                    color = RoyalGold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.6.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Text(
+                    text = if (isExpanded) "Mini panel active" else "Tap to open",
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
             }
         }
 
@@ -1302,10 +1286,28 @@ private fun DashboardCommandCenter(
                     .padding(top = 10.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color.Black.copy(alpha = 0.72f))
-                    .border(1.dp, RoyalGold.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF1E1605).copy(alpha = 0.92f),
+                                Color(0xFF0E0A03).copy(alpha = 0.94f)
+                            )
+                        )
+                    )
+                    .border(
+                        1.4.dp,
+                        Brush.linearGradient(
+                            colors = listOf(
+                                RoyalGold.copy(alpha = 0.85f),
+                                Color(0xFFFFE590).copy(alpha = 0.55f),
+                                RoyalGold.copy(alpha = 0.75f)
+                            )
+                        ),
+                        RoundedCornerShape(22.dp)
+                    )
                     .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1317,7 +1319,7 @@ private fun DashboardCommandCenter(
                         label = "Alerts",
                         accent = RoyalGold,
                         modifier = Modifier.weight(1f),
-                        onClick = onOpenNotifications
+                        onClick = { showAlerts = true }
                     )
                     MiniControlButton(
                         icon = Icons.Default.Newspaper,
@@ -1341,6 +1343,35 @@ private fun DashboardCommandCenter(
                     )
                 }
 
+                Box(
+                    modifier = Modifier
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(
+                            1.2.dp,
+                            if (openItems > 0) Color(0xFFFF5252).copy(alpha = 0.9f)
+                            else Color(0xFF00E676).copy(alpha = 0.9f),
+                            RoundedCornerShape(14.dp)
+                        )
+                        .clickable { showAlerts = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.btn_gold_plate_pill),
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Text(
+                        text = if (openItems > 0) "$openItems ALERTS" else "CLEAR",
+                        color = if (openItems > 0) Color(0xFF7A0D0D) else Color(0xFF0A4D28),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 0.9.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showCommandLog,
                     enter = androidx.compose.animation.fadeIn(tween(180)) + androidx.compose.animation.expandVertically(),
@@ -1353,6 +1384,57 @@ private fun DashboardCommandCenter(
                 }
             }
         }
+    }
+
+    if (showAlerts) {
+        val openList = items.filterNot { it.status.equals("Resolved", ignoreCase = true) }
+        AlertDialog(
+            onDismissRequest = { showAlerts = false },
+            containerColor = Color(0xFF1A1305),
+            titleContentColor = RoyalGold,
+            textContentColor = Color.White,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = null,
+                    tint = if (openList.isNotEmpty()) Color(0xFFFF6B6B) else Color(0xFF00FF94)
+                )
+            },
+            title = {
+                Text(
+                    text = if (openList.isNotEmpty()) "Security Alerts (${openList.size})" else "Security Alerts",
+                    fontWeight = FontWeight.Black
+                )
+            },
+            text = {
+                if (openList.isEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("CLEAR — No active alerts detected.", color = Color(0xFF00FF94), fontWeight = FontWeight.Bold)
+                        Text(
+                            "Your device checks and command center currently show no pending security warnings.",
+                            color = Color.White.copy(alpha = 0.72f),
+                            fontSize = 12.sp
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        openList.forEach { alert ->
+                            CommandLogRow(
+                                title = alert.title,
+                                description = alert.description,
+                                severity = alert.severity,
+                                status = alert.status
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAlerts = false }) {
+                    Text("CLOSE", color = RoyalGold, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 
     if (showCyberNews) {
@@ -1370,30 +1452,40 @@ private fun MiniControlButton(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(if (compact) 14.dp else 16.dp)
-    Row(
+    val contentDark = Color(0xFF140D02)
+    Box(
         modifier = modifier
-            .height(if (compact) 34.dp else 40.dp)
+            .height(if (compact) 36.dp else 42.dp)
             .clip(shape)
-            .background(Color.Transparent)
-            .border(1.2.dp, accent.copy(alpha = 0.85f), shape)
-            .clickable { onClick() }
-            .padding(horizontal = if (compact) 12.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+            .border(1.2.dp, RoyalGold.copy(alpha = 0.9f), shape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
+        Image(
+            painter = painterResource(R.drawable.btn_gold_plate_rounded),
             contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(if (compact) 15.dp else 18.dp)
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
         )
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = if (compact) 11.sp else 12.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentDark,
+                modifier = Modifier.size(if (compact) 15.dp else 18.dp)
+            )
+            Text(
+                text = label,
+                color = contentDark,
+                fontSize = if (compact) 11.sp else 12.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -1406,7 +1498,7 @@ private fun CyberNewsDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF090909),
+        containerColor = Color(0xFF1A1305),
         titleContentColor = RoyalGold,
         textContentColor = Color.White,
         confirmButton = {

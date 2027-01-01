@@ -12,8 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.royalshield.app.ui.components.RoyalSecurityOrb
-import com.royalshield.app.ui.components.RoyalSecurityOrbState
+import com.royalshield.app.ui.orb.Heliox
 
 data class DashboardAgentControlPresentation(
     val label: String,
@@ -30,6 +29,8 @@ fun DashboardAgentCenter(
     armed: Boolean,
     onVoiceClick: () -> Unit,
     modifier: Modifier = Modifier,
+    speaking: Boolean = false,
+    level: Float = 0f,
 ) {
     val presentation = dashboardAgentControlPresentation(armed)
 
@@ -38,12 +39,13 @@ fun DashboardAgentCenter(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        RoyalSecurityOrb(
-            state = RoyalSecurityOrbState.ACTIVE,
-            modifier = Modifier.size(172.dp),
+        Heliox(
+            speaking = speaking,
+            level = level,
+            modifier = Modifier.size(196.dp),
             onClick = onVoiceClick,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = presentation.label,
             color = if (armed) Color(0xFF00FF94) else Color(0xFFFF3B30),
