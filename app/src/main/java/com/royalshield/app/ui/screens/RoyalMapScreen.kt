@@ -654,16 +654,7 @@ fun RoyalMapScreen(
                 }
             }
 
-            // === Forecast Engine: Smooth HeatmapTileProvider (all zoom levels) ===
-            heatmapProvider?.let { provider ->
-                TileOverlay(
-                    tileProvider = provider,
-                    fadeIn = true,
-                    zIndex = 2f,
-                )
-            }
-
-            // === Forecast Engine: Soft round feathered glow zones (no straight polygon edges) ===
+            // === Forecast Engine: Soft round feathered glow zones (no clipped tile squares or straight edges) ===
             if (riskState.mapStatus == RiskMapStatus.LOADED && shouldShowZonePolygons(currentZoom)) {
                 val baseGlowAlpha = radialOverlayAlphaForZoom(currentZoom).coerceIn(0.45f, 0.85f)
                 riskState.normalizedRiskZones
