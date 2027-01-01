@@ -16,13 +16,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.*
+import com.royalshield.app.ui.components.RoyalIcon as Icon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -30,7 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -200,6 +203,12 @@ fun AppMainFlow() {
     }
 }
 
+private val SplashMatrixPalette = listOf(
+    Color(0xFFFF3B45),
+    Color(0xFF34E572),
+    Color(0xFF3989FF)
+)
+
 @Composable
 fun SplashScreen(onTimeout: () -> Unit) {
     val messages = listOf(
@@ -220,7 +229,7 @@ fun SplashScreen(onTimeout: () -> Unit) {
         onTimeout()
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "matrix_gold_splash")
+    val infiniteTransition = rememberInfiniteTransition(label = "royal_splash")
     val heartbeatProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -247,11 +256,6 @@ fun SplashScreen(onTimeout: () -> Unit) {
         modifier = Modifier.fillMaxSize().background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
-        com.royalshield.app.ui.components.MatrixRainBackground(
-            modifier = Modifier.fillMaxSize(),
-            color = RoyalGold
-        )
-
         Box(
             modifier = Modifier
                 .size(420.dp)
@@ -297,36 +301,38 @@ fun SplashScreen(onTimeout: () -> Unit) {
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             Spacer(modifier = Modifier.height(18.dp))
-            Canvas(
+            Spacer(
                 modifier = Modifier
                     .width(260.dp)
                     .height(54.dp)
-            ) {
-                val baseline = size.height * 0.55f
-                val progressX = size.width * heartbeatProgress
-                val points = listOf(
-                    Offset(0f, baseline),
-                    Offset(size.width * 0.28f, baseline),
-                    Offset(size.width * 0.34f, size.height * 0.25f),
-                    Offset(size.width * 0.39f, size.height * 0.82f),
-                    Offset(size.width * 0.45f, size.height * 0.16f),
-                    Offset(size.width * 0.52f, baseline),
-                    Offset(size.width, baseline)
-                )
-                for (i in 0 until points.lastIndex) {
-                    drawLine(
-                        color = RoyalGold.copy(alpha = 0.85f),
-                        start = points[i],
-                        end = points[i + 1],
-                        strokeWidth = 4.dp.toPx()
-                    )
-                }
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.9f),
-                    radius = 4.dp.toPx(),
-                    center = Offset(progressX, baseline)
-                )
-            }
+                    .drawWithCache {
+                        val baseline = size.height * 0.55f
+                        val trace = Path().apply {
+                            moveTo(0f, baseline)
+                            lineTo(size.width * 0.28f, baseline)
+                            lineTo(size.width * 0.34f, size.height * 0.25f)
+                            lineTo(size.width * 0.39f, size.height * 0.82f)
+                            lineTo(size.width * 0.45f, size.height * 0.16f)
+                            lineTo(size.width * 0.52f, baseline)
+                            lineTo(size.width, baseline)
+                        }
+                        val traceMeasure = PathMeasure().apply { setPath(trace, forceClosed = false) }
+                        val traceColor = RoyalGold.copy(alpha = 0.85f)
+                        val lineStyle = Stroke(width = 4.dp.toPx())
+                        val pulseRadius = 4.dp.toPx()
+
+                        onDrawBehind {
+                            drawPath(trace, color = traceColor, style = lineStyle)
+                            if (traceMeasure.length > 0f) {
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    radius = pulseRadius,
+                                    center = traceMeasure.getPosition(traceMeasure.length * heartbeatProgress)
+                                )
+                            }
+                        }
+                    }
+            )
         }
 
         Column(
