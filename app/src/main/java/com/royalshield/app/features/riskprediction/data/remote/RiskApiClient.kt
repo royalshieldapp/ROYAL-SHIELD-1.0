@@ -19,15 +19,13 @@ object RiskApiClient {
     // Environment Configuration
     private const val LOCALHOST_URL = "http://10.0.2.2:8000/"  // Android emulator localhost
     
-    // Use Render URL from BuildConfig if available, otherwise local
-    val BASE_URL = if (BuildConfig.DEBUG) {
-        LOCALHOST_URL 
-    } else {
+    // Use BuildConfig.API_BASE_URL when configured (local.properties / release), fallback to localhost in debug
+    val BASE_URL = run {
         val configured = BuildConfig.API_BASE_URL
-        if (configured.isNotBlank()) {
-            if (configured.endsWith("/")) configured else "$configured/"
-        } else {
-            "https://server-beckend.onrender.com/"
+        when {
+            configured.isNotBlank() -> if (configured.endsWith("/")) configured else "$configured/"
+            BuildConfig.DEBUG -> LOCALHOST_URL
+            else -> "https://server-beckend.onrender.com/"
         }
     }
     
