@@ -393,7 +393,7 @@ fun RoyalMapScreen(
         val camera = CameraPosition.Builder(cameraPositionState.position)
             .target(LatLng(followFix.latitude, followFix.longitude))
             .zoom(navigationZoom(followFix.speed))
-            .tilt(65f)
+            .tilt(50f)
             .bearing(heading)
             .build()
         cameraPositionState.animate(CameraUpdateFactory.newCameraPosition(camera), 900)
@@ -2026,4 +2026,4 @@ private fun bitmapDescriptorFromDrawable(
 
 // Widen the visible road progressively up to highway speed (meters per second).
 internal fun navigationZoom(speed: Float): Float =
-    19.5f - (speed.takeIf { it.isFinite() } ?: 0f).coerceIn(0f, 30f) / 12f
+    16.5f - (speed.takeIf { it.isFinite() } ?: 0f).coerceIn(0f, 30f) / 20f
