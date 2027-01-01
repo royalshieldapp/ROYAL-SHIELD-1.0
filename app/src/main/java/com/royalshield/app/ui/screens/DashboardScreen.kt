@@ -1254,22 +1254,22 @@ private fun DashboardCommandCenter(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 52.dp, end = 52.dp, top = 6.dp),
+                    .padding(start = 52.dp, end = 52.dp, top = 2.dp, bottom = 6.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = "CONTROL",
                     color = RoyalGold,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 1.6.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
                 Text(
                     text = if (isExpanded) "Mini panel active" else "Tap to open",
-                    color = Color.White.copy(alpha = 0.78f),
-                    fontSize = 9.sp,
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 8.5.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )

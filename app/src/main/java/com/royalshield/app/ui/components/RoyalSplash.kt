@@ -26,22 +26,50 @@ private fun ease(x: Float): Float {
     return p * p * (3 - 2 * p)
 }
 
-private class RoyalSplashScene(val crest: Bitmap, val title: Bitmap) {
+private fun createTaglineBitmap(text: String): Bitmap {
+    val width = 800
+    val height = 106
+    val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 40f
+        typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+        letterSpacing = 0.14f
+        shader = LinearGradient(
+            0f,
+            24f,
+            0f,
+            82f,
+            intArrayOf(
+                0xFFFFF4C2.toInt(),
+                0xFFFFCF55.toInt(),
+                0xFFC9921A.toInt(),
+                0xFFFFE28A.toInt()
+            ),
+            floatArrayOf(0f, 0.42f, 0.72f, 1f),
+            Shader.TileMode.CLAMP
+        )
+    }
+    val fm = textPaint.fontMetrics
+    val baseline = height / 2f - (fm.ascent + fm.descent) / 2f
+    canvas.drawText(text, width / 2f, baseline, textPaint)
+    return bmp
+}
+
+private class RoyalSplashScene(val crest: Bitmap, @Suppress("UNUSED_PARAMETER") unusedTitle: Bitmap) {
+    val title: Bitmap = createTaglineBitmap("SCAN - DETECT - PROTECT")
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     val add = PorterDuffXfermode(PorterDuff.Mode.ADD)
     val halo = RadialGradient(0f, -100f, 485f, 0xff452207.toInt(), Color.BLACK, Shader.TileMode.CLAMP)
     val rect = RectF()
     val rng = Random(891)
     val dots = buildList {
-        val scaled = Bitmap.createScaledBitmap(title, 800, 106, true)
-        val mask = if (scaled.config == Bitmap.Config.HARDWARE) {
-            scaled.copy(Bitmap.Config.ARGB_8888, false)
-        } else {
-            scaled
-        }
+        val scaled = title
+        val mask = scaled
         for (y in 1 until 106 step 3) {
             for (x in 1 until 800 step 3) {
-                if (Color.red(mask.getPixel(x, y)) >= 100) {
+                if (Color.red(mask.getPixel(x, y)) >= 100 && Color.alpha(mask.getPixel(x, y)) >= 80) {
                     add(
                         floatArrayOf(
                             x.toFloat(),
@@ -55,8 +83,6 @@ private class RoyalSplashScene(val crest: Bitmap, val title: Bitmap) {
                 }
             }
         }
-        if (mask !== scaled) mask.recycle()
-        if (scaled !== title) scaled.recycle()
     }
     val dust = List(140) {
         floatArrayOf(
