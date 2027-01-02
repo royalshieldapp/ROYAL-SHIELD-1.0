@@ -10,8 +10,7 @@ import android.opengl.EGLSurface
 import android.opengl.GLES30
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.SystemClock
-import android.provider.Settings
+import android.os.Looper
 import android.util.Log
 import android.view.Choreographer
 import android.view.TextureView
@@ -32,6 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -161,14 +161,13 @@ fun GoldenOrb(
 }
 
 private class GoldenOrbTextureView(context: Context) : TextureView(context), TextureView.SurfaceTextureListener {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainChoreographer: Choreographer = Choreographer.getInstance()
     private var renderThread: HandlerThread? = null
     private var renderHandler: Handler? = null
     private var glEngine: GoldenOrbGlEngine? = null
-    private var choreographer: Choreographer? = null
 
-    private val reducedMotion: Boolean = runCatching {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }.getOrDefault(false)
+    private val renderBusy = AtomicBoolean(false)
 
     @Volatile
     private var renderActive: Boolean = true
@@ -185,27 +184,41 @@ private class GoldenOrbTextureView(context: Context) : TextureView(context), Tex
     @Volatile
     private var fixedTimeSeconds: Float? = null
 
+    @Volatile
+    private var pendingPhase: Float = 0f
+
     private var frameScheduled: Boolean = false
     private var released: Boolean = false
-    private var startElapsedNanos: Long = 0L
+    private var startFrameNanos: Long = 0L
+
+    private val drawRunnable = Runnable {
+        try {
+            if (!released && surfaceAvailable && renderActive) {
+                glEngine?.drawFrame(surfaceWidth, surfaceHeight, pendingPhase)
+            }
+        } finally {
+            renderBusy.set(false)
+        }
+    }
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             frameScheduled = false
             if (released || !surfaceAvailable || !renderActive) return
-            val engine = glEngine ?: return
-            if (startElapsedNanos == 0L) startElapsedNanos = frameTimeNanos
+            if (startFrameNanos == 0L) startFrameNanos = frameTimeNanos
 
             val pinned = fixedTimeSeconds
-            val seconds = when {
-                pinned != null -> pinned.toDouble()
-                reducedMotion -> 0.0
-                else -> (frameTimeNanos - startElapsedNanos) / 1_000_000_000.0
-            }
-            engine.drawFrame(surfaceWidth, surfaceHeight, GoldenOrbMath.phaseForSeconds(seconds).toFloat())
+            val seconds = pinned?.toDouble()
+                ?: ((frameTimeNanos - startFrameNanos).coerceAtLeast(0L) / 1_000_000_000.0)
+            pendingPhase = GoldenOrbMath.phaseForSeconds(seconds).toFloat()
 
-            if (pinned == null && !reducedMotion && renderActive && surfaceAvailable && !released) {
-                scheduleNextFrame()
+            val handler = renderHandler
+            if (handler != null && renderBusy.compareAndSet(false, true)) {
+                handler.post(drawRunnable)
+            }
+
+            if (pinned == null && renderActive && surfaceAvailable && !released) {
+                scheduleNextFrameOnMain()
             }
         }
     }
@@ -221,29 +234,28 @@ private class GoldenOrbTextureView(context: Context) : TextureView(context), Tex
         val changed = fixedTimeSeconds != seconds
         fixedTimeSeconds = seconds
         if (changed && surfaceAvailable && renderActive && !released) {
-            renderHandler?.post { scheduleNextFrame() }
+            mainHandler.post { scheduleNextFrameOnMain() }
         }
     }
 
     fun setRenderActive(active: Boolean) {
         renderActive = active
         if (released) return
-        renderHandler?.post {
+        mainHandler.post {
             if (active && surfaceAvailable && !released) {
-                startElapsedNanos = SystemClock.elapsedRealtimeNanos()
-                scheduleNextFrame()
+                startFrameNanos = 0L
+                scheduleNextFrameOnMain()
             } else if (!active && frameScheduled) {
-                choreographer?.removeFrameCallback(frameCallback)
+                mainChoreographer.removeFrameCallback(frameCallback)
                 frameScheduled = false
             }
         }
     }
 
-    private fun scheduleNextFrame() {
+    private fun scheduleNextFrameOnMain() {
         if (frameScheduled || released || !surfaceAvailable || !renderActive) return
-        val ch = choreographer ?: return
         frameScheduled = true
-        ch.postFrameCallback(frameCallback)
+        mainChoreographer.postFrameCallback(frameCallback)
     }
 
     private fun ensureThread(): Handler {
@@ -261,15 +273,16 @@ private class GoldenOrbTextureView(context: Context) : TextureView(context), Tex
         surfaceAvailable = true
         surfaceWidth = width
         surfaceHeight = height
+        startFrameNanos = 0L
         ensureThread().post {
             if (released) return@post
-            choreographer = Choreographer.getInstance()
             val engine = GoldenOrbGlEngine()
             if (engine.init(surface)) {
                 glEngine = engine
-                startElapsedNanos = SystemClock.elapsedRealtimeNanos()
-                if (renderActive) {
-                    scheduleNextFrame()
+                mainHandler.post {
+                    if (renderActive && surfaceAvailable && !released) {
+                        scheduleNextFrameOnMain()
+                    }
                 }
             } else {
                 Log.e(TAG, "Failed to initialize OpenGL ES 3.0 GoldenOrb renderer")
@@ -281,21 +294,23 @@ private class GoldenOrbTextureView(context: Context) : TextureView(context), Tex
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
         surfaceWidth = width
         surfaceHeight = height
-        if ((fixedTimeSeconds != null || reducedMotion) && surfaceAvailable && renderActive && !released) {
-            renderHandler?.post { scheduleNextFrame() }
+        if (fixedTimeSeconds != null && surfaceAvailable && renderActive && !released) {
+            mainHandler.post { scheduleNextFrameOnMain() }
         }
     }
 
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
         surfaceAvailable = false
+        mainHandler.post {
+            if (frameScheduled) {
+                mainChoreographer.removeFrameCallback(frameCallback)
+                frameScheduled = false
+            }
+        }
         val handler = renderHandler
         if (handler != null) {
             val done = java.util.concurrent.CountDownLatch(1)
             handler.post {
-                if (frameScheduled) {
-                    choreographer?.removeFrameCallback(frameCallback)
-                    frameScheduled = false
-                }
                 glEngine?.release()
                 glEngine = null
                 done.countDown()
@@ -316,16 +331,18 @@ private class GoldenOrbTextureView(context: Context) : TextureView(context), Tex
         released = true
         renderActive = false
         surfaceAvailable = false
+        mainHandler.post {
+            if (frameScheduled) {
+                mainChoreographer.removeFrameCallback(frameCallback)
+                frameScheduled = false
+            }
+        }
         val handler = renderHandler
         val thread = renderThread
         renderHandler = null
         renderThread = null
         if (handler != null) {
             handler.post {
-                if (frameScheduled) {
-                    choreographer?.removeFrameCallback(frameCallback)
-                    frameScheduled = false
-                }
                 glEngine?.release()
                 glEngine = null
                 thread?.quitSafely()
